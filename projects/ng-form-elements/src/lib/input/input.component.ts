@@ -1,6 +1,6 @@
 import {
   Component, ViewEncapsulation, ChangeDetectionStrategy,
-  input, model, output, computed,
+  input, model, output, computed, booleanAttribute,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FORM_FIELD_DEFAULTS, generateFormFieldId, toPatternAttribute, type SqFormFieldSignals, type SqFormValueControl } from '@sq-ui/ng-sq-common';
@@ -26,6 +26,13 @@ export class InputComponent implements SqFormFieldSignals, SqFormValueControl<st
 
   // Component-specific inputs
   readonly type = input<string>('text');
+  readonly autocomplete = input<string | null>(null);
+  readonly inputmode = input<string | null>(null);
+  readonly autocapitalize = input<string | null>(null);
+  readonly enterkeyhint = input<string | null>(null);
+  readonly minLength = input<number | undefined>(undefined);
+  readonly maxLength = input<number | undefined>(undefined);
+  readonly readonly = input(false, { transform: booleanAttribute });
   readonly helpText = input<string>('');
   readonly errorText = input<string>('');
 

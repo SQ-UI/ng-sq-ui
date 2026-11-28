@@ -74,6 +74,35 @@ A thin wrapper over the native `input` element.
   `'text'`.
 - **`value`** (`model<string>`): the two-way value. Defaults to `''`.
 
+The following inputs are applied to the inner native `input` and update when their bindings change:
+
+| Input | Type | Default | Native behavior |
+|---|---|---|---|
+| `autocomplete` | `string \| null` | `null` | Autofill hints such as `username`, `current-password`, `new-password` or `one-time-code`; token lists are preserved |
+| `inputmode` | `string \| null` | `null` | Keyboard hint such as `email`, `tel`, `numeric` or `decimal` |
+| `autocapitalize` | `string \| null` | `null` | Capitalization hint, for example `none` for usernames |
+| `enterkeyhint` | `string \| null` | `null` | Enter-key hint such as `next`, `done` or `send` |
+| `minLength` | `number \| undefined` | `undefined` | Native `minlength` constraint |
+| `maxLength` | `number \| undefined` | `undefined` | Native `maxlength` constraint |
+| `readonly` | `boolean` | `false` | Prevents editing while keeping the input enabled; accepts bare `readonly` or `[readonly]="locked"` |
+
+Optional attributes are omitted until configured. Set string hints to `null` or length limits to
+`undefined` to remove them. With `[formField]`, the form schema also supplies `minLength`,
+`maxLength` and `readonly`.
+
+Use different autocomplete hints for login and registration passwords:
+
+```html
+<!-- Login -->
+<sq-input type="password" name="password" controlLabel="Password"
+  autocomplete="current-password" [(value)]="password"></sq-input>
+
+<!-- Registration -->
+<sq-input type="password" name="newPassword" controlLabel="Create password"
+  autocomplete="new-password" [minLength]="12" [maxLength]="128"
+  [(value)]="newPassword"></sq-input>
+```
+
 ## sq-textarea
 
 A content-editable wrapper that keeps its height, so it grows with the content instead of scrolling.

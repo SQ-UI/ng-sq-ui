@@ -7,10 +7,19 @@
   }
 
   <div class="input-field" [class.disabled]="disabled()">
+    <!-- NgModel consumes [name]; the attribute also exposes it to native forms. -->
     <input type="{{type()}}"
-           name="{{name()}}"
+           [name]="name()"
+           [attr.name]="name()"
            id="{{controlId()}}"
            placeholder="{{controlPlaceholder()}}"
+           [attr.autocomplete]="autocomplete()"
+           [attr.inputmode]="inputmode()"
+           [attr.autocapitalize]="autocapitalize()"
+           [attr.enterkeyhint]="enterkeyhint()"
+           [attr.minlength]="minLength()"
+           [attr.maxlength]="maxLength()"
+           [readOnly]="readonly()"
            [required]="required()"
            [pattern]="patternAttribute()"
            [disabled]="disabled()"

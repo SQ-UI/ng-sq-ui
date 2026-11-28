@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FormField, form, required } from '@angular/forms/signals';
+import { FormField, form, required, minLength, maxLength, readonly as readonlyField } from '@angular/forms/signals';
 
 import { CheckboxComponent } from './checkbox/checkbox.component';
 import { InputComponent } from './input/input.component';
@@ -26,8 +26,12 @@ import { InputComponent } from './input/input.component';
 })
 class SignalFormsHostComponent {
   readonly model = signal({ name: 'initial', subscribe: false });
+  readonly nameReadonly = signal(false);
   readonly profileForm = form(this.model, path => {
     required(path.name);
+    minLength(path.name, 2);
+    maxLength(path.name, 32);
+    readonlyField(path.name, { when: () => this.nameReadonly() });
   });
 }
 
@@ -84,5 +88,24 @@ describe('SQ-UI controls with Angular Signal Forms', () => {
 
   it('should receive the required flag from the form schema', () => {
     expect(nameInput().required).toBe(true);
+  });
+
+  it('forwards length limits and changing readonly state from the form schema', async () => {
+    const input = nameInput();
+    expect(input.minLength).toBe(2);
+    expect(input.maxLength).toBe(32);
+    expect(input.readOnly).toBe(false);
+
+    fixture.componentInstance.nameReadonly.set(true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(input.readOnly).toBe(true);
+    expect(input.disabled).toBe(false);
+    expect(input.value).toBe('initial');
+
+    fixture.componentInstance.nameReadonly.set(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(input.readOnly).toBe(false);
   });
 });

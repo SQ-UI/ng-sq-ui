@@ -66,6 +66,25 @@ import { InputComponent, DropdownComponent, ButtonComponent } from '@sq-ui/ng-fo
 
 ng-sq-ui does not come with a specific font. Including the default theme is also optional. Refer to our [Live examples page](https://sq-ui.dev/#/preview).
 
+### Native input attributes
+
+`sq-input` exposes `autocomplete`, `inputmode`, `autocapitalize`, `enterkeyhint`, `minLength`,
+`maxLength` and `readonly` inputs on its inner native input. For example:
+
+```html
+<!-- Login -->
+<sq-input type="password" controlLabel="Password" autocomplete="current-password"
+  [(value)]="password"></sq-input>
+
+<!-- Registration -->
+<sq-input type="password" controlLabel="Create password" autocomplete="new-password"
+  [minLength]="12" [maxLength]="128" [(value)]="newPassword"></sq-input>
+```
+
+Optional attributes are omitted by default. Set string hints to `null` or length limits to
+`undefined` to remove them. Signal Forms also supplies schema length limits and read-only state
+through `[formField]`.
+
 ### Accessible buttons
 
 `sq-button` forwards `aria-*` attributes to its native button, including updates and removals.
