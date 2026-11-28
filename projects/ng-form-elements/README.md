@@ -66,6 +66,21 @@ import { InputComponent, DropdownComponent, ButtonComponent } from '@sq-ui/ng-fo
 
 ng-sq-ui does not come with a specific font. Including the default theme is also optional. Refer to our [Live examples page](https://sq-ui.dev/#/preview).
 
+### Accessible buttons
+
+`sq-button` forwards `aria-*` attributes to its native button, including updates and removals.
+Use `aria-label` for icon buttons and bind toggle states with `[attr.aria-pressed]`:
+
+```html
+<!-- favorite is a boolean signal. -->
+<sq-button aria-label="Favorite" [attr.aria-pressed]="favorite()" (click)="favorite.set(!favorite())">
+  <span aria-hidden="true">★</span>
+</sq-button>
+```
+
+Attributes such as `aria-labelledby`, `aria-describedby`, `aria-expanded` and `aria-controls`
+are forwarded as well. Bind an attribute to `null` to remove it from the native button.
+
 ### Add styles to angular.json
 
 ```json

@@ -1,4 +1,7 @@
-import { Component, ViewEncapsulation, ChangeDetectionStrategy, input, computed } from '@angular/core';
+import {
+  AfterViewInit, Component, ViewEncapsulation, ChangeDetectionStrategy,
+  ElementRef, OnDestroy, Renderer2, input, computed, inject, viewChild,
+} from '@angular/core';
 
 export enum ButtonTypes {
   Button = 'button',
@@ -18,7 +21,7 @@ export type ButtonSize = 's' | 'm' | 'l' | 'xl';
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ButtonComponent {
+export class ButtonComponent implements AfterViewInit, OnDestroy {
   type = input<ButtonTypes | string>(ButtonTypes.Button);
   disabled = input<boolean>(false);
   appearance = input<ButtonAppearance>('primary');
@@ -29,4 +32,40 @@ export class ButtonComponent {
     const t = this.type();
     return Object.values(ButtonTypes).includes(t as ButtonTypes) ? t : ButtonTypes.Button;
   });
+
+  private readonly host: HTMLElement = inject(ElementRef).nativeElement;
+  private readonly button = viewChild.required<ElementRef<HTMLButtonElement>>('button');
+  private readonly renderer = inject(Renderer2);
+  private ariaObserver?: MutationObserver;
+
+  ngAfterViewInit(): void {
+    for (const { name } of this.host.attributes) {
+      this.forwardAriaAttribute(name);
+    }
+
+    // Attribute bindings can change without checking this OnPush component's view.
+    if (typeof MutationObserver !== 'undefined') {
+      this.ariaObserver = new MutationObserver(mutations => {
+        for (const { attributeName } of mutations) {
+          if (attributeName) this.forwardAriaAttribute(attributeName);
+        }
+      });
+      this.ariaObserver.observe(this.host, { attributes: true });
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.ariaObserver?.disconnect();
+  }
+
+  private forwardAriaAttribute(name: string): void {
+    if (!name.startsWith('aria-')) return;
+    const button = this.button().nativeElement;
+    const value = this.host.getAttribute(name);
+    if (value === null) {
+      this.renderer.removeAttribute(button, name);
+    } else {
+      this.renderer.setAttribute(button, name, value);
+    }
+  }
 }
