@@ -41,6 +41,31 @@ test('registry detects modified snapshot bytes and reloads after its TTL', async
   await assert.rejects(local.get(), { code: 'INVALID_REGISTRY' });
 });
 
+test('datatable discovery exposes typed template contracts and keeps historical APIs isolated', async t => {
+  const table = await registry.component('datatable');
+  assert.ok(table.inputs.some(input => input.name === 'columns'));
+  assert.equal(table.templateDirectives.length, 3);
+  assert.ok(table.slots.includes('[sqDatatableCell]'));
+  const cell = table.templateDirectives.find(directive => directive.name === 'DatatableCellDirective');
+  assert.ok(cell.bindings.some(binding => binding.name === 'sqDatatableCell' && binding.required));
+  assert.ok(cell.context.some(member => member.name === 'rowIndex' && member.type === 'number'));
+  assert.ok(cell.imports.some(entry => entry.package === '@sq-ui/ng-sq-ui'));
+  const legacy = await registry.component('datatable', '3.0.2');
+  assert.equal(legacy.inputs.some(input => input.name === 'columns'), false);
+  assert.equal(legacy.templateDirectives, undefined);
+  await assert.rejects(registry.example('datatable', 'custom-cells', '3.0.2'), { code: 'UNKNOWN_VARIANT' });
+  await assert.rejects(registry.get('../../outside'), { code: 'VERSION_UNAVAILABLE' });
+  const { generator } = await isolated(t);
+  const latest = await generator.generate(spec);
+  const old = await generator.generate({ ...spec, target: { sqUiVersion: '3.0.2' }, output: { directory: 'apps/legacy' } });
+  const content = (result, suffix) => result.files.find(file => file.path.endsWith(suffix)).content;
+  assert.match(content(latest, 'users.component.html'), /\[sqDatatableCell\]/);
+  assert.doesNotMatch(content(latest, 'users.component.html'), /\[items\]="\[\]"|<sq-paginator/);
+  assert.doesNotMatch(content(latest, 'users.component.ts'), /\.slice\(/);
+  assert.match(content(old, 'users.component.html'), /sq-datatable-body/);
+  assert.doesNotMatch(content(old, 'users.component.html'), /sqDatatableCell/);
+});
+
 test('themes derive complete readable modes, reject unknown tokens and flag invalid overrides', async () => {
   const snapshot = await registry.get();
   for (const brand of ['#00c474', '#ffffff', '#000000', '#fa00ff', '#124acc']) {

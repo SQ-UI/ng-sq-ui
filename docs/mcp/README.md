@@ -54,7 +54,7 @@ Save a spec, for example:
   "mode": "application",
   "name": "my-admin",
   "title": "My workspace",
-  "target": { "angularMajor": 22, "sqUiVersion": "3.0.2", "sourceMode": "workspace" },
+  "target": { "angularMajor": 22, "sqUiVersion": "3.1.0", "sourceMode": "workspace" },
   "theme": { "brand": "#00c474", "modes": ["light", "dark", "system"], "density": "comfortable" },
   "locale": "bg-BG",
   "output": { "directory": "examples/generated/my-admin" }
@@ -113,7 +113,14 @@ Run repository checks after library changes: production library builds, package/
 
 The package delivers local stdio MCP. Remote HTTP hosting remains a separate extension. Data and login are demonstrations; production backend/authentication, charts and other external providers require explicit integration. Full application SSR is not supplied; ThemeService guards browser-only APIs. Automated axe checks supplement manual keyboard and assistive-technology checks.
 
-The registry contains the source snapshot version bundled with this build. Every public export is indexed, including deprecated compatibility declarations and the Temporal secondary entry point. Component accessibility limits outside the generated admin flow should be checked against their actual APIs before extending their contracts.
+The default registry is 3.1.0 and an immutable 3.0.2 source snapshot remains available. Versioned
+API, overview and example requests use the selected snapshot, as does `--library-version`. The
+older CRUD recipe is retained for 3.0.2 generation. Every public export is indexed, including
+deprecated compatibility declarations and the Temporal secondary entry point. Datatable metadata
+includes template selectors, inference bindings, standalone imports and context fields; the
+`custom-cells`, `replacement-body`, `explicit-empty` and `hidden-paginator` variants are runnable.
+See the [datatable migration notes](../datatable-3.1-migration.md). Component accessibility limits
+outside the generated admin flow should be checked against their actual APIs before extending their contracts.
 
 Creating an npm tarball is local packaging. Publication and global client installation are separate release actions.
 

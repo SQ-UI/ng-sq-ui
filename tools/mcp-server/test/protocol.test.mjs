@@ -21,6 +21,11 @@ test('a modern SDK client discovers tools, resources, prompts and versioned exam
   const response = await client.callTool({ name: 'get_overview', arguments: {} });
   assert.equal(response.structuredContent.ok, true);
   assert.equal(response.structuredContent.data.counts.skills, 18);
+  assert.deepEqual(response.structuredContent.data.availableVersions, ['3.1.0', '3.0.2']);
+  const oldOverview = await client.callTool({ name: 'get_overview', arguments: { version: '3.0.2' } });
+  assert.equal(oldOverview.structuredContent.data.version, '3.0.2');
+  const oldExample = await client.callTool({ name: 'get_component_example', arguments: { id: 'datatable', version: '3.0.2' } });
+  assert.equal(oldExample.structuredContent.data.version, '3.0.2');
   const example = await client.callTool({ name: 'get_component_example', arguments: { id: 'input', variant: 'required' } });
   assert.match(example.structuredContent.data.typescript, /InputComponent/);
   const invalid = await client.callTool({ name: 'get_component_api', arguments: { id: 'invented' } });
@@ -31,6 +36,15 @@ test('a modern SDK client discovers tools, resources, prompts and versioned exam
   const resource = await client.readResource({ uri: 'sq-ui://versions/3.0.2/components/input' });
   assert.equal(JSON.parse(resource.contents[0].text).name, 'InputComponent');
   assert.equal((await client.listPrompts()).prompts.length, 5);
+});
+
+test('pinning the CLI to an older snapshot also pins unversioned tool calls', async t => {
+  const client = new Client({ name: 'historical-client', version: '1.0.0' });
+  t.after(() => client.close());
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, '--library-version', '3.0.2'], stderr: 'pipe' }));
+  const response = await client.callTool({ name: 'get_component_api', arguments: { id: 'datatable' } });
+  assert.equal(response.structuredContent.ok, true);
+  assert.equal(response.structuredContent.data.inputs.some(input => input.name === 'columns'), false);
 });
 
 test('a build-profile client completes plan, generate, apply and export through MCP', async t => {

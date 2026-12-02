@@ -59,6 +59,13 @@ module.exports = tseslint.config(
     },
   },
   {
+    // The typed cell directive uses Angular's binding-style attribute selector.
+    files: ["projects/ng-datatable/src/lib/directives/datatable-cell.directive.ts"],
+    rules: {
+      "@angular-eslint/directive-selector": ["error", { type: "attribute", prefix: "sq", style: "camelCase" }],
+    },
+  },
+  {
     // Deprecated legacy base class kept for backwards compatibility; removed in 3.0.0.
     files: ["projects/ng-sq-common/src/lib/entities/input-core-component.ts"],
     rules: {

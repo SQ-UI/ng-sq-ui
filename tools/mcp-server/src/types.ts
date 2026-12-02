@@ -11,6 +11,10 @@ export interface Declaration {
   cssProperties: string[]; signature: string; source: string; deprecated?: string;
   supportStatus: string; variants: ComponentDemo['variants'];
   limitations: string[];
+  templateDirectives?: {
+    name: string; selector: string; imports: { package: string; name: string }[];
+    bindings: Binding[]; contextType: string; context: Binding[];
+  }[];
 }
 export interface Snapshot {
   schemaVersion: number; version: string; angularMajor: number; commit: string; sourceDigest: string;

@@ -45,6 +45,23 @@ export function exampleCode(demo: ComponentDemo, config: DemoVariant): { setup: 
   if (demo.id === 'paginator') template += '\n<p>{{paginatedCollection().length}} visible rows</p>';
   if (demo.id === 'tooltip') template = `<button type="button" sqTooltip="${config.inputs['sqTooltip']}"\n  sqTooltipPosition="${config.inputs['sqTooltipPosition']}">Hover or focus me</button>`;
 
+  if (demo.id === 'datatable' && config.inputs['columns']) {
+    imports.push('type DatatableColumnDef');
+    for (let index = 0; index < setup.length; index++) {
+      setup[index] = setup[index].replace('readonly items =', 'readonly items: { id: number; name: string; status: string }[] =')
+        .replace('readonly columns =', 'readonly columns: DatatableColumnDef<{ id: number; name: string; status: string }>[] =');
+    }
+    if (config.id === 'custom-cells' || config.id === 'replacement-body') {
+      setup.push('readonly selected = signal<number | null>(null);');
+      const action = '<button type="button" (click)="selected.set(row.id)">Select {{ row.name }}</button>';
+      const content = config.id === 'custom-cells'
+        ? `<ng-template [sqDatatableCell]="table" column="status" let-row><strong>{{ row.status }}</strong></ng-template>\n  <ng-template [sqDatatableCell]="table" column="actions" let-row>${action}</ng-template>`
+        : `<ng-template sq-datatable-body [sqDatatableBodyOf]="table" let-rows>\n    @for (row of rows; track row.id) {\n      <tr><td data-heading="Project">{{ row.name }}</td><td data-heading="Status">{{ row.status }}</td><td data-heading="Actions">${action}</td></tr>\n    }\n  </ng-template>`;
+      imports.push(config.id === 'custom-cells' ? 'DatatableCellDirective' : 'DatatableBodyDirective');
+      template = `<sq-datatable #table\n  ${attributes.join('\n  ')}>\n  ${content}\n</sq-datatable>\n<output>Selected row: {{ selected() }}</output>`;
+    }
+  }
+
   const usesSignals = setup.some(line => line.includes('signal'));
   const extraTypes = demo.id === 'datetime-picker' ? 'DatetimePickerValue' : demo.id === 'time-picker' ? 'TimePickerValue' : null;
   if (extraTypes) imports.push(`type ${extraTypes}`);

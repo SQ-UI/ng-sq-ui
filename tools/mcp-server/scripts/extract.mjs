@@ -121,11 +121,22 @@ export async function extractRegistry(root, examples) {
         limitations: ({
           'datetime-picker': ['Calendar grid keyboard navigation is partial; check the requested interaction before claiming complete keyboard accessibility.'],
           typeahead: ['Keyboard option navigation/listbox behavior requires separate validation.'],
-          datatable: ['Custom bodies own their sorting and paging. Mobile cards hide built-in header sort controls; provide a separate sort UI.']
+          datatable: ['Mobile cards hide built-in header sort controls; provide a separate sort UI using sortByField. Search and business filters remain caller-owned.']
         })[demo?.id] ?? []
       });
     }
     modules.push({ package: entry.package, version: entry.version, exports });
+  }
+  const table = [...declarations.values()].find(entry => entry.name === 'DatatableComponent');
+  if (table) {
+    table.templateDirectives = ['Cell', 'Body', 'Header'].map(kind => {
+      const directive = [...declarations.values()].find(entry => entry.name === `Datatable${kind}Directive`);
+      const context = [...declarations.values()].find(entry => entry.name === `Datatable${kind}Context`);
+      if (!directive || !context) throw new Error(`Missing datatable ${kind} template contract`);
+      return { name: directive.name, selector: directive.selector, imports: directive.imports,
+        bindings: directive.inputs, contextType: context.name, context: context.members };
+    });
+    table.slots = table.templateDirectives.map(directive => directive.selector);
   }
   const require = createRequire(path.join(root, 'package.json'));
   const sass = require('sass');
@@ -134,7 +145,7 @@ export async function extractRegistry(root, examples) {
   const css = sass.compileString('@use "token-values" as sq; .tokens { @each $key, $value in sq.$tokens { --#{$key}: #{$value}; } }', { loadPaths: [path.dirname(tokenFile)] }).css;
   const tokens = [...css.matchAll(/--([\w-]+): ([^;]+);/g)].map(match => ({ name: match[1], cssProperty: `--sq-${match[1]}`, value: match[2].trim(), category: match[1].split('-')[0] }));
   const documents = [];
-  for (const filename of ['README.md', 'docs/installation.md', 'docs/styling.md', 'docs/examples.md', 'docs/typography.md', 'docs/theme-colors.md', 'docs/datatable-module.md', 'docs/modal-module.md']) {
+  for (const filename of ['README.md', 'docs/installation.md', 'docs/styling.md', 'docs/examples.md', 'docs/typography.md', 'docs/theme-colors.md', 'docs/datatable-module.md', 'docs/datatable-3.1-migration.md', 'docs/modal-module.md']) {
     documents.push({ id: filename === 'README.md' ? 'overview' : path.basename(filename, '.md'), title: path.basename(filename, '.md'), markdown: await read(path.join(root, filename)), source: filename });
   }
   await read(path.join(root, 'tools/ui-registry/catalog.ts'));

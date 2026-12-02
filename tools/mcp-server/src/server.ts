@@ -14,15 +14,16 @@ import { referenceLinks } from './references';
 
 export interface ServerOptions { contentDirectory: string; skillsDirectory: string; registryFile?: string; profile?: 'docs' | 'build'; workspace?: string; version?: string; ttlMs?: number }
 export async function createUiServer(options: ServerOptions) {
-  const registry = new Registry(options.registryFile ?? path.join(options.contentDirectory, 'registry.json'), options.ttlMs);
+  const registry = new Registry(options.registryFile ?? path.join(options.contentDirectory, 'registry.json'), options.ttlMs, options.version);
   const snapshot = await registry.get(options.version);
+  const availableVersions = await registry.availableVersions();
   const profile = options.profile ?? 'docs';
   const workspace = options.workspace ? await Workspace.open(options.workspace) : undefined;
   if (profile === 'build' && !workspace) throw new UiError('WORKSPACE_REQUIRED', 'The build profile requires --workspace');
   const generator = workspace ? new Generator(registry, workspace, options.contentDirectory) : undefined;
   const runner = workspace ? new Runner(workspace) : undefined;
   const skills = await loadSkills(options.skillsDirectory, { strict: true });
-  const server = new McpServer({ name: 'ng-sq-ui', version: '1.0.0' }, { instructions: 'Call get_overview first. Use versioned public APIs and runnable examples. For building, plan_ui then generate_ui, apply_changeset, validate_ui and preview_ui. Jobs require get_job until complete. Read each relevant skill instead of guessing API names.' });
+  const server = new McpServer({ name: 'ng-sq-ui', version: '1.1.0' }, { instructions: 'Call get_overview first. Use versioned public APIs and runnable examples. For building, plan_ui then generate_ui, apply_changeset, validate_ui and preview_ui. Jobs require get_job until complete. Read each relevant skill instead of guessing API names.' });
   skills.attach(server);
   const names: string[] = [];
   function tool<T extends z.ZodRawShape>(name: string, description: string, schema: z.ZodObject<T>, handler: (args: z.output<z.ZodObject<T>>, signal: AbortSignal) => unknown | Promise<unknown>, readOnly = true) {
@@ -33,16 +34,16 @@ export async function createUiServer(options: ServerOptions) {
       return { content: [{ type: 'text' as const, text: JSON.stringify(result) }], structuredContent: result, ...(!result.ok ? { isError: true } : {}) };
     });
   }
-  const overview = () => ({
-    library: '@sq-ui/ng-sq-ui', version: snapshot.version, angularMajor: snapshot.angularMajor, serverVersion: '1.0.0', profile,
-    source: { mode: 'source-snapshot', commit: snapshot.commit, digest: snapshot.sourceDigest }, availableVersions: [snapshot.version],
-    imports: snapshot.modules.map(module => ({ package: module.package, exports: module.exports.map(item => item.name) })),
-    counts: { declarations: snapshot.declarations.length, components: snapshot.declarations.filter(entry => entry.kind === 'component').length, examples: snapshot.examples.length, variants: snapshot.examples.reduce((sum, example) => sum + example.variants.length, 0), tokens: snapshot.tokens.length, skills: skills.entries.length },
+  const overview = (data = snapshot) => ({
+    library: '@sq-ui/ng-sq-ui', version: data.version, angularMajor: data.angularMajor, serverVersion: '1.1.0', profile,
+    source: { mode: 'source-snapshot', commit: data.commit, digest: data.sourceDigest }, availableVersions,
+    imports: data.modules.map(module => ({ package: module.package, exports: module.exports.map(item => item.name) })),
+    counts: { declarations: data.declarations.length, components: data.declarations.filter(entry => entry.kind === 'component').length, examples: data.examples.length, variants: data.examples.reduce((sum, example) => sum + example.variants.length, 0), tokens: data.tokens.length, skills: skills.entries.length },
     rules: ['Import standalone components explicitly.', 'Use signal value models or [formField]; inspect legacy compatibility exports before using them.', 'Load global Sass once and keep .sq on a parent.', 'Use known template directives and context types.', 'Workspace dependencies need built libraries; published availability is not inferred from source manifests.'],
     blueprints, tools: names, limitations: ['Data providers and login are demonstrations.', 'Full application SSR and arbitrary backend integration require an explicit implementation.', 'Browser preview requires installed Playwright browsers.'],
     skills: skills.entries.map(entry => ({ uri: entry.uri, name: entry.name, description: entry.description }))
   });
-  tool('get_overview', 'Read first: version, import map, generation rules, tools and skills.', z.object({ version: z.string().optional() }), async args => { await registry.get(args.version); return overview(); });
+  tool('get_overview', 'Read first: version, import map, generation rules, tools and skills.', z.object({ version: z.string().optional() }), async args => overview(await registry.get(args.version)));
   const list = async (args: z.infer<typeof querySchema>) => {
     const data = await registry.get(args.version);
     const candidates = data.declarations.filter(entry => (!args.category || entry.category === args.category) && (!args.package || entry.imports.some(item => item.package === args.package)) && (!args.kind || entry.kind === args.kind))
@@ -66,11 +67,11 @@ export async function createUiServer(options: ServerOptions) {
   tool('get_component_api', 'Read exact public inputs, outputs, models, inherited members, slots and types.', idSchema, args => registry.component(args.id, args.version));
   tool('get_component_example', 'Read a complete standalone Angular component and its versioned example metadata.', idSchema.extend({ variant: z.string().optional() }), async args => {
     const { demo, variant } = await registry.example(args.id, args.variant, args.version);
-    return { version: snapshot.version, component: demo.id, variant, ...fullExample(demo, variant), styles: "@use '@sq-ui/ng-sq-common/sq-ui-theme';\n@use '@sq-ui/ng-form-elements/styles/form-elements';", wrapper: '<main class="sq"><app-example /></main>' };
+    return { version: (await registry.get(args.version)).version, component: demo.id, variant, ...fullExample(demo, variant), styles: "@use '@sq-ui/ng-sq-common/sq-ui-theme';\n@use '@sq-ui/ng-form-elements/styles/form-elements';", wrapper: '<main class="sq"><app-example /></main>' };
   });
   const references = async (args: z.infer<typeof idSchema>) => {
     const component = await registry.component(args.id, args.version);
-    return { component: component.id, framework: 'angular', links: [{ provider: 'ng-sq-ui', kind: 'source', url: `https://github.com/SQ-UI/ng-sq-ui/blob/${snapshot.commit}/${component.source}` }, ...referenceLinks(component.id)], checkedOn: '2026-11-28', mapping: 'conceptual-equivalent', supportedGenerationFrameworks: ['angular'] };
+    return { component: component.id, framework: 'angular', links: [{ provider: 'ng-sq-ui', kind: 'source', url: `https://github.com/SQ-UI/ng-sq-ui/blob/${(await registry.get(args.version)).commit}/${component.source}` }, ...referenceLinks(component.id)], checkedOn: '2026-11-28', mapping: 'conceptual-equivalent', supportedGenerationFrameworks: ['angular'] };
   };
   tool('get_reference_links', 'Return actual source and reference-library documentation links, labelled by scope.', idSchema, references);
   tool('get_cross_framework_links', 'CoreUI-compatible reference lookup; ng-sq-ui supports Angular.', idSchema, references);
@@ -118,7 +119,7 @@ export async function createUiServer(options: ServerOptions) {
     }, false);
   }
   const jsonResource = (uri: URL, data: unknown) => ({ contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(data) }] });
-  server.registerResource('overview', `sq-ui://versions/${snapshot.version}/overview`, { mimeType: 'application/json' }, uri => jsonResource(uri, overview()));
+  server.registerResource('overview', new ResourceTemplate('sq-ui://versions/{version}/overview', { list: async () => ({ resources: availableVersions.map(version => ({ name: 'overview', uri: `sq-ui://versions/${version}/overview` })) }) }), { mimeType: 'application/json' }, async (uri, variables) => jsonResource(uri, overview(await registry.get(String(variables.version)))));
   server.registerResource('tokens', `sq-ui://versions/${snapshot.version}/tokens`, { mimeType: 'application/json' }, uri => jsonResource(uri, snapshot.tokens));
   server.registerResource('component', new ResourceTemplate('sq-ui://versions/{version}/components/{component}', { list: undefined }), { mimeType: 'application/json' }, async (uri, variables) => jsonResource(uri, await registry.component(String(variables.component), String(variables.version))));
   server.registerResource('example', new ResourceTemplate('sq-ui://versions/{version}/examples/{example}', { list: undefined }), { mimeType: 'application/json' }, async (uri, variables) => {

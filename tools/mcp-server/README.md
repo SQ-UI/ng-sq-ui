@@ -32,7 +32,11 @@ node tools/mcp-server/build/cli.js init --client cursor --directory . --workspac
 
 Supported client configuration formats are Cursor, VS Code, Claude Code, Claude Desktop, Windsurf, OpenCode and Codex. The directory option chooses where configuration is written; for desktop clients choose the actual configuration directory. Existing conflicting `sq-ui` entries are preserved and reported. Client configuration points directly to Node and the built CLI, keeping package-manager output out of the protocol stream.
 
-Use `--library-version 3.0.2` to require the packaged snapshot and `--ttl 6` to select the registry reload interval in minutes. An unknown version produces `VERSION_UNAVAILABLE`. The server does not silently switch to a different API version. All documentation data is bundled; read-only use requires neither a network connection nor an Angular project.
+The default snapshot is 3.1.0. Use `--library-version 3.0.2` to pin the preserved older API and
+recipes, or `--library-version 3.1.0` for typed datatable cells and replacement templates.
+Use `--ttl 6` to select the registry reload interval in minutes. An unknown version produces
+`VERSION_UNAVAILABLE`. The server does not silently switch to a different API version. All
+documentation data is bundled; read-only use requires neither a network connection nor an Angular project.
 
 The `skills` directory and portable `plugin.json` / `mcp.json` are included in the npm package. The portable plugin defaults to the documentation profile. Use client initialization with a workspace for mutation/build tools. No global plugin installation or npm publication is performed by building the package.
 

@@ -34,6 +34,11 @@ const options = [
 const items = Array.from({ length: 18 }, (_, index) => ({
   id: index + 1, name: `Project ${index + 1}`, status: index % 2 ? 'In progress' : 'Ready',
 }));
+const tableColumns = [
+  { id: 'name', header: 'Project', field: 'name', sortable: true },
+  { id: 'status', header: 'Status', field: 'status', sortable: true },
+  { id: 'actions', header: 'Actions' },
+];
 const variant = (id: string, name: string, description: string, inputs: Record<string, unknown>): DemoVariant => ({ id, name, description, inputs });
 const sizes = (base: Record<string, unknown>, compact = false) => (compact ? ['s', 'm', 'l'] : ['small', 'medium', 'large']).map((size, index) =>
   variant(size, ['Small', 'Medium', 'Large'][index], `The ${size} size, with the same content and behavior.`, { ...base, size }));
@@ -156,10 +161,14 @@ export const componentDemos: ComponentDemo[] = [
   {
     id: 'datatable', name: 'Data table', selector: 'sq-datatable', exportName: 'DatatableComponent', package: '@sq-ui/ng-datatable',
     category: demoCategories[2], icon: 'fa-table', section: 'previewTables',
-    description: 'Automatic columns, sortable headings, pagination and empty states.',
+    description: 'Automatic or explicit columns, typed custom cells, replacement templates and table-owned sorting and pagination.',
     variants: [...sizes({ items, sortByAllColumns: true, paginatorConfig: { itemsPerPage: 4, maxDisplayedPages: 3 } }),
       variant('unpaginated', 'All rows', 'Render a small dataset without pagination.', { items: items.slice(0, 5), sortByAllColumns: true }),
-      variant('empty', 'Empty state', 'Use emptyText to explain why no rows are shown.', { items: [], emptyText: 'No projects found. Create your first project to get started.' })],
+      variant('empty', 'Empty state', 'Use emptyText to explain why no rows are shown.', { items: [], emptyText: 'No projects found. Create your first project to get started.' }),
+      variant('custom-cells', 'Custom cells', 'Typed status and action templates use the table’s sorted and paginated rows.', { items, columns: tableColumns, rowKey: 'id', paginatorConfig: { itemsPerPage: 4 } }),
+      variant('replacement-body', 'Replace body', 'A typed body template receives the table’s visible processed rows.', { items, columns: tableColumns, rowKey: 'id', bodyMode: 'replace', paginatorConfig: { itemsPerPage: 4 } }),
+      variant('explicit-empty', 'Empty columns', 'Explicit columns keep their labels when the collection is empty.', { items: [], columns: tableColumns, emptyText: 'No projects found.' }),
+      variant('hidden-paginator', 'Hidden paginator', 'Page two remains processed while navigation controls are hidden.', { items, columns: tableColumns.slice(0, 2), showPaginator: false, paginatorConfig: { itemsPerPage: 4, currentPage: 2 } })],
   },
   {
     id: 'paginator', name: 'Paginator', selector: 'sq-paginator', exportName: 'PaginatorComponent', package: common,

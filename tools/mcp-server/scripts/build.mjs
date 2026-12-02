@@ -12,6 +12,7 @@ await mkdir(path.join(directory, 'build'), { recursive: true });
 await build({ entryPoints: [path.join(root, 'tools/ui-registry/catalog.ts')], outfile: path.join(directory, 'build/catalog.js'), bundle: true, platform: 'node', format: 'esm', target: 'node24' });
 const { componentDemos } = await import(pathToFileURL(path.join(directory, 'build/catalog.js')).href + `?${Date.now()}`);
 const { snapshot } = await writeRegistry(root, componentDemos, path.join(directory, 'content/registry.json'));
+await cp(path.join(root, 'tools/ui-registry/snapshots'), path.join(directory, 'content/snapshots'), { recursive: true });
 await cp(path.join(root, 'skills'), path.join(directory, 'skills'), { recursive: true });
 await cp(path.join(root, 'LICENSE'), path.join(directory, 'LICENSE'));
 await cp(path.join(directory, 'templates'), path.join(directory, 'content/templates'), { recursive: true });

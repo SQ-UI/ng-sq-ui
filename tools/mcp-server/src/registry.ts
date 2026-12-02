@@ -1,5 +1,7 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { gunzipSync } from 'node:zlib';
+import path from 'node:path';
 import type { Snapshot } from './types';
 import { UiError, requireValue } from './errors';
 
@@ -7,16 +9,41 @@ export const digest = (value: string | Buffer) => createHash('sha256').update(va
 export class Registry {
   private loadedAt = 0;
   private value?: Snapshot;
-  constructor(readonly filename: string, readonly ttlMs = 360000) {}
-  async get(version?: string): Promise<Snapshot> {
+  private readonly historical = new Map<string, { snapshot: Snapshot; loadedAt: number }>();
+  constructor(readonly filename: string, readonly ttlMs = 360000, readonly defaultVersion?: string) {}
+  private readSnapshot(bytes: string): Snapshot {
+    const record = JSON.parse(bytes) as { digest: string; snapshot: Snapshot };
+    if (record.snapshot?.schemaVersion !== 1 || digest(JSON.stringify(record.snapshot)) !== record.digest) throw new UiError('INVALID_REGISTRY', 'Registry schema or integrity check failed');
+    return record.snapshot;
+  }
+  async availableVersions(): Promise<string[]> {
+    const latest = this.value ?? await this.getLatest();
+    let names: string[] = [];
+    try { names = await readdir(path.join(path.dirname(this.filename), 'snapshots')); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    return [...new Set([latest.version, ...names.filter(name => /^\d+\.\d+\.\d+\.json\.gz$/.test(name)).map(name => name.replace('.json.gz', ''))])];
+  }
+  private async getLatest(): Promise<Snapshot> {
     if (!this.value || Date.now() - this.loadedAt >= this.ttlMs) {
-      const record = JSON.parse(await readFile(this.filename, 'utf8')) as { digest: string; snapshot: Snapshot };
-      if (record.snapshot?.schemaVersion !== 1 || digest(JSON.stringify(record.snapshot)) !== record.digest) throw new UiError('INVALID_REGISTRY', 'Registry schema or integrity check failed');
-      this.value = record.snapshot;
+      this.value = this.readSnapshot(await readFile(this.filename, 'utf8'));
       this.loadedAt = Date.now();
     }
-    if (version && version !== this.value.version) throw new UiError('VERSION_UNAVAILABLE', `Version ${version} is unavailable`, { available: [this.value.version] });
     return this.value;
+  }
+  async get(version = this.defaultVersion): Promise<Snapshot> {
+    const latest = await this.getLatest();
+    if (!version || version === latest.version) return latest;
+    const cached = this.historical.get(version);
+    if (cached && Date.now() - cached.loadedAt < this.ttlMs) return cached.snapshot;
+    if (/^\d+\.\d+\.\d+$/.test(version)) {
+      try {
+        const snapshot = this.readSnapshot(gunzipSync(await readFile(path.join(path.dirname(this.filename), 'snapshots', version + '.json.gz'))).toString('utf8'));
+        if (snapshot.version !== version) throw new UiError('INVALID_REGISTRY', 'Historical snapshot version does not match its filename');
+        this.historical.set(version, { snapshot, loadedAt: Date.now() });
+        return snapshot;
+      } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+    }
+    throw new UiError('VERSION_UNAVAILABLE', `Version ${version} is unavailable`, { available: await this.availableVersions() });
   }
   async component(id: string, version?: string) {
     const snapshot = await this.get(version);

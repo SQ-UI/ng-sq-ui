@@ -8,3 +8,6 @@ export { DatatableColumnComponent } from './lib/datatable-column/datatable-colum
 export { DatatableHeaderDirective } from './lib/directives/datatable-header.directive';
 export { DatatableBodyDirective } from './lib/directives/datatable-body.directive';
 export { SortItem } from './lib/shared/interfaces/sort-item';
+export { DatatableCellDirective } from './lib/directives/datatable-cell.directive';
+export type { DatatableColumnDef, DatatableSortValue, DatatableRowKey, DatatableTemplateMode } from './lib/shared/interfaces/datatable-column-def';
+export type { DatatableCellContext, DatatableBodyContext, DatatableHeaderContext } from './lib/shared/interfaces/datatable-template-context';
