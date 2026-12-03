@@ -5,7 +5,7 @@ const angular = require("angular-eslint");
 module.exports = tseslint.config(
   {
     // Generated output (coverage reports, built packages) is never linted.
-    ignores: ["**/coverage/**", "dist/**", "out-tsc/**"],
+    ignores: ["**/coverage/**", "dist/**", "out-tsc/**", "tools/mcp-server/build/**", "tools/mcp-server/content/**", "examples/generated/**"],
   },
   {
     files: ["**/*.ts"],
@@ -56,6 +56,13 @@ module.exports = tseslint.config(
     rules: {
       "@angular-eslint/no-input-rename": "off",
       "@angular-eslint/no-output-rename": "off",
+    },
+  },
+  {
+    // The typed cell directive uses Angular's binding-style attribute selector.
+    files: ["projects/ng-datatable/src/lib/directives/datatable-cell.directive.ts"],
+    rules: {
+      "@angular-eslint/directive-selector": ["error", { type: "attribute", prefix: "sq", style: "camelCase" }],
     },
   },
   {

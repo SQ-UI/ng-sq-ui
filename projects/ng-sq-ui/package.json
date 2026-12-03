@@ -1,6 +1,6 @@
 {
   "name": "@sq-ui/ng-sq-ui",
-  "version": "3.0.2",
+  "version": "3.2.0",
   "license": "MIT",
   "private": false,
   "description": "Simple Quality UI kit for Angular",
@@ -51,11 +51,11 @@
     "modal"
   ],
   "dependencies": {
-    "@sq-ui/ng-sq-common": "^3.0.0",
-    "@sq-ui/ng-datatable": "^3.0.0",
+    "@sq-ui/ng-sq-common": "^3.1.0",
+    "@sq-ui/ng-datatable": "^3.1.1",
     "@sq-ui/ng-modal": "^3.0.0",
     "@sq-ui/ng-datetime-picker": "^3.0.0",
-    "@sq-ui/ng-form-elements": "^3.0.0",
+    "@sq-ui/ng-form-elements": "^3.1.0",
     "@sq-ui/ng-progress-bar": "^3.0.0",
     "tslib": "^2.0.0"
   },

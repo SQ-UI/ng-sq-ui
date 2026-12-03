@@ -4,6 +4,7 @@ import { DatatableComponent } from './datatable.component';
 import { DatatableColumnComponent } from '../datatable-column/datatable-column.component';
 import { DatatableRowComponent } from '../datatable-row/datatable-row.component';
 import { DatatableBodyDirective } from '../directives/datatable-body.directive';
+import { DatatableHeaderDirective } from '../directives/datatable-header.directive';
 
 interface DummyRecord {
   id: number;
@@ -16,6 +17,90 @@ interface DummyRecord {
   template: `<sq-datatable emptyText="No records"><ng-template sq-datatable-body><tr><td>Custom content</td></tr></ng-template></sq-datatable>`,
 })
 class EmptyCustomBodyHost {}
+
+@Component({
+  imports: [DatatableComponent, DatatableBodyDirective, DatatableHeaderDirective],
+  template: `<sq-datatable [items]="items">
+    <ng-template sq-datatable-header><tr class="custom-header"><th>Extra heading</th></tr></ng-template>
+    <ng-template sq-datatable-body><tr class="custom-body"><td>Extra row</td></tr></ng-template>
+  </sq-datatable>`,
+})
+class LegacyAppendHost {
+  readonly items = [{ id: 1 }, { id: 2 }];
+}
+
+describe('Datatable compatibility contracts', () => {
+  it('appends legacy templates after automatic headers and rows', async () => {
+    const fixture = TestBed.createComponent(LegacyAppendHost);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelectorAll('thead tr').length).toBe(2);
+    expect(fixture.nativeElement.querySelectorAll('tbody tr').length).toBe(3);
+    expect(fixture.nativeElement.querySelector('thead tr:last-child').className).toBe('custom-header');
+    expect(fixture.nativeElement.querySelector('tbody tr:last-child').className).toBe('custom-body');
+  });
+
+  it.each([undefined, 0, NaN])('uses ten rows for an omitted or falsy page size (%s)', async itemsPerPage => {
+    const fixture = TestBed.createComponent(DatatableComponent);
+    fixture.componentRef.setInput('items', generateDummyCollection(25));
+    fixture.componentRef.setInput('paginatorConfig', { itemsPerPage });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.paginatedCollection().length).toBe(10);
+  });
+
+  it('supports all rows on one page using a collection-sized page', async () => {
+    const fixture = TestBed.createComponent(DatatableComponent);
+    const items = generateDummyCollection(25);
+    fixture.componentRef.setInput('items', items);
+    fixture.componentRef.setInput('paginatorConfig', { itemsPerPage: items.length });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.paginatedCollection()).toEqual(items);
+  });
+
+  it('honors lastPage beyond loaded items and emits navigation once with the original shape', async () => {
+    const fixture = TestBed.createComponent(DatatableComponent);
+    fixture.componentRef.setInput('items', generateDummyCollection(10));
+    fixture.componentRef.setInput('paginatorConfig', { itemsPerPage: 5, lastPage: 8 });
+    const pageChange = vi.fn();
+    fixture.componentInstance.pageChange.subscribe(pageChange);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('[aria-label="Last page"]').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.paginatedCollection()).toEqual([]);
+    expect(pageChange.mock.calls).toEqual([[{ page: 8, firstItemIndex: 35 }]]);
+    fixture.componentRef.setInput('items', generateDummyCollection(40));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.paginatedCollection()).toEqual(generateDummyCollection(40).slice(35));
+    expect(pageChange).toHaveBeenCalledTimes(1);
+  });
+
+  it('clamps the rendered page silently after collection shrink and honors external page changes', async () => {
+    const fixture = TestBed.createComponent(DatatableComponent);
+    fixture.componentRef.setInput('items', generateDummyCollection(12));
+    fixture.componentRef.setInput('paginatorConfig', { itemsPerPage: 5, currentPage: 3 });
+    const pageChange = vi.fn();
+    fixture.componentInstance.pageChange.subscribe(pageChange);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.paginatedCollection()).toEqual(generateDummyCollection(12).slice(10));
+    fixture.componentRef.setInput('items', generateDummyCollection(7));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.paginatedCollection()).toEqual(generateDummyCollection(7).slice(5));
+    expect(fixture.nativeElement.querySelector('[aria-current="page"]').textContent.trim()).toBe('2');
+    expect(pageChange).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('paginatorConfig', { itemsPerPage: 5, currentPage: 1 });
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.paginatedCollection()).toEqual(generateDummyCollection(7).slice(0, 5));
+    expect(pageChange).not.toHaveBeenCalled();
+  });
+});
 
 describe('Datatable empty presentation', () => {
   it('shows an opt-in message for no records and removes it when data arrives', async () => {

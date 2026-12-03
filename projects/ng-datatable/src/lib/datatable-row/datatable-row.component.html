@@ -1,8 +1,12 @@
 
-  @for (column of columnKeys(); track column) {
+  @for (column of renderedColumns(); track column.id) {
     <td role="gridcell"
-        [attr.data-heading]="column"
+        [attr.data-heading]="column.header"
         class="cell">
-      {{cells()[column]}}
+      @if (cellTemplates().get(column.id); as template) {
+        <ng-template [ngTemplateOutlet]="template" [ngTemplateOutletContext]="cellContext(column)"></ng-template>
+      } @else {
+        {{column.field === undefined ? '' : cells()[column.field]}}
+      }
     </td>
   }

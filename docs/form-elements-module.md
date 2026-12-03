@@ -57,7 +57,17 @@ appearances, examples, compatibility notes and remaining design variants.
 
 ## sq-input
 
-A thin wrapper over the native `input` element.
+A thin wrapper over the native `input` element. Since `@sq-ui/ng-form-elements` 3.1.0
+(umbrella 3.2.0), it forwards `autocomplete`, `inputmode`, `autocapitalize` and `enterkeyhint`
+(strings, omitted by default), `minLength`/`maxLength` (optional numbers), and `readonly`
+(boolean, default false). Its `name` also reaches the native form field.
+
+```html
+<sq-input controlLabel="Password" type="password" autocomplete="current-password" [minLength]="8" [(value)]="password" />
+```
+
+Use `new-password` for registration. `sq-button` forwards host `aria-*` attributes to its native
+button and exposes `focus(options?: FocusOptions)` for keyboard focus return.
 
 ```html
 <sq-input

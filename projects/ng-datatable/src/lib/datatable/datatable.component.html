@@ -1,46 +1,54 @@
 <div class="datatable-wrapper" [attr.data-size]="size()">
   <table class="datatable">
     <thead>
+      @if (headerMode() !== 'replace' || !datatableHeaderTemplate()) {
       <tr>
-        @for (column of columnNames(); track column.name) {
+        @for (column of resolvedColumns(); track column.id) {
           <th sq-datatable-column
-              [name]="column.name"
-              [isSortable]="column.canBeSortedAgainst"
+              [name]="column.id" [label]="column.header"
+              [isSortable]="!!column.sortable"
               [activeSortColumn]="activeSortColumn()"
+              [activeSortState]="sortState()"
               (onSortClicked)="sortByField($event)">
           </th>
         }
       </tr>
+      }
       @if (datatableHeaderTemplate()) {
-        <ng-template [ngTemplateOutlet]="datatableHeaderTemplate()"></ng-template>
+        <ng-template [ngTemplateOutlet]="datatableHeaderTemplate()" [ngTemplateOutletContext]="headerContext()"></ng-template>
       }
     </thead>
     <tbody>
-      @for (rowItem of paginatedCollection(); track $index) {
+      @if (bodyMode() !== 'replace' || !datatableBodyTemplate()) {
+      @for (rowItem of paginatedCollection(); track trackRow($index, rowItem)) {
         <tr sq-datatable-row
             [rowItem]="rowItem"
             [columns]="columnKeys()"
+            [columnDefinitions]="resolvedColumns()" [cellTemplates]="cellTemplates()"
+            [rowIndex]="firstItemIndex() + $index" [pageIndex]="$index"
             class="row">
         </tr>
       }
+      }
       @if (datatableBodyTemplate()) {
-        <ng-template [ngTemplateOutlet]="datatableBodyTemplate()"></ng-template>
+        <ng-template [ngTemplateOutlet]="datatableBodyTemplate()" [ngTemplateOutletContext]="bodyContext()"></ng-template>
       }
     </tbody>
   </table>
 
-  @if (emptyText() && items().length === 0 && !datatableBodyTemplate()) {
+  @if (emptyText() && totalItems() === 0 && (!datatableBodyTemplate() || bodyMode() === 'replace')) {
     <div class="datatable-empty" role="status">{{emptyText()}}</div>
   }
 
+  @if (showPaginator()) {
   <sq-paginator #paginator
                 [size]="paginatorConfig().size ?? size()"
                 [items]="sortedItems()"
-                [itemsPerPage]="paginatorConfig().itemsPerPage"
-                [lastPage]="paginatorConfig().lastPage"
-                [currentPage]="paginatorConfig().currentPage"
+                [itemsPerPage]="pageSize()"
+                [lastPage]="pageCount()"
+                [currentPage]="currentPage()"
                 [maxDisplayedPages]="paginatorConfig().maxDisplayedPages"
-                (pageChange)="onPageChange($event)"
-                (paginatedCollectionChange)="onPaginatedCollectionChange($event)">
+                (pageChange)="onPageChange($event)">
   </sq-paginator>
+  }
 </div>

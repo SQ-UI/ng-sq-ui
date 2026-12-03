@@ -1,0 +1,9 @@
+<div class="page-heading"><div><h1>{{registration ? text.register : text.signIn}}</h1><p>{{text.demoAuthNotice}}</p></div></div>
+<sq-card><form class="editor" (submit)="submit($event)" novalidate>
+  @if (registration) { <sq-input [controlLabel]="text.name" autocomplete="name" [(value)]="name" [required]="true" [errorText]="submitted() && !name().trim() ? text.required : ''" /> }
+  <sq-input [controlLabel]="text.email" type="email" autocomplete="username" autocapitalize="none" [(value)]="email" [required]="true" [errorText]="submitted() && !emailValid() ? text.emailError : ''" />
+  <sq-input [controlLabel]="text.password" type="password" [autocomplete]="registration ? 'new-password' : 'current-password'" [minLength]="8" [(value)]="password" [required]="true" [errorText]="submitted() && password().length < 8 ? text.passwordLength : ''" />
+  @if (registration) { <sq-input [controlLabel]="text.confirmPassword" type="password" autocomplete="new-password" [minLength]="8" [(value)]="confirmation" [required]="true" [errorText]="submitted() && password() !== confirmation() ? text.passwordMismatch : ''" /> }
+  <sq-button type="submit">{{registration ? text.register : text.signIn}}</sq-button>
+  <p><a [routerLink]="alternate">{{registration ? text.signIn : text.register}}</a></p>
+</form></sq-card>

@@ -55,7 +55,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: sq.value('radius-control');
-    background: sq.value('color-white');
+    background: sq.value('color-surface');
     color: sq.value('color-text');
     box-shadow: 0 2px 4px rgba(32, 32, 32, 0.2);
     scrollbar-width: thin;
@@ -76,11 +76,11 @@
       overflow-wrap: anywhere;
       & + [role='option'] { box-shadow: inset 0 1px 0 sq.value('color-gray-2'); }
       &.selected { color: sq.value('color-brand'); }
-      &.active { background: sq.value('color-brand-light'); }
+      &.active { background: sq.value('color-selection'); color: sq.value('color-text'); }
       &.option-disabled { color: sq.value('color-disabled'); cursor: not-allowed; }
     }
     @media (hover: hover) {
-      [role='option']:not(.option-disabled):hover { background: sq.value('color-brand-light'); }
+      [role='option']:not(.option-disabled):hover { background: sq.value('color-selection'); color: sq.value('color-text'); }
     }
   }
 }

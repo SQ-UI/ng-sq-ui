@@ -1,6 +1,6 @@
 {
   "name": "@sq-ui/ng-form-elements",
-  "version": "3.0.2",
+  "version": "3.1.0",
   "license": "MIT",
   "private": false,
   "description": "Simple Quality UI form elements for Angular",
@@ -24,7 +24,7 @@
     "@angular/core": "^22.0.0",
     "@angular/common": "^22.0.0",
     "@angular/forms": "^22.0.0",
-    "@sq-ui/ng-sq-common": "^3.0.0",
+    "@sq-ui/ng-sq-common": "^3.1.0",
     "rxjs": "^7.4.0"
   },
   "bugs": "https://github.com/SQ-UI/ng-sq-ui/issues"

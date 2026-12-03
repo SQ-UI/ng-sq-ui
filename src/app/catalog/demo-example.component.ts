@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { DOCUMENT, NgComponentOutlet } from '@angular/common';
 import { ButtonComponent, CheckboxComponent, ChipComponent, DropdownComponent, FormGroupComponent, InputComponent, RadiobuttonComponent, TagsInputComponent, TextareaComponent, TypeaheadComponent } from '@sq-ui/ng-form-elements';
 import { CardComponent, NavbarComponent, PaginatorComponent, RangeSliderComponent, SliderComponent, TooltipDirective, type LabelValuePair, type Size, type TooltipPosition } from '@sq-ui/ng-sq-common';
-import { DatatableComponent } from '@sq-ui/ng-datatable';
+import { DatatableComponent, DatatableCellDirective, DatatableBodyDirective, type DatatableColumnDef } from '@sq-ui/ng-datatable';
+import type { PaginatorConfig } from '@sq-ui/ng-sq-common';
 import { DatetimePickerComponent, TimePickerComponent } from '@sq-ui/ng-datetime-picker';
 import { ProgressBarComponent } from '@sq-ui/ng-progress-bar';
 import { ModalComponent } from '@sq-ui/ng-modal';
@@ -15,13 +16,36 @@ const components: Record<string, Type<unknown>> = {
   datatable: DatatableComponent, paginator: PaginatorComponent, 'datetime-picker': DatetimePickerComponent,
   'time-picker': TimePickerComponent, 'progress-bar': ProgressBarComponent,
 };
+interface ProjectRow { id: number; name: string; status: string }
 
 /** Recreated for each preset so edits to one example never leak into another configuration. */
 @Component({
   selector: 'sq-demo-example',
-  imports: [NgComponentOutlet, RadiobuttonComponent, FormGroupComponent, CheckboxComponent, TypeaheadComponent, ChipComponent, ModalComponent, TooltipDirective],
+  imports: [NgComponentOutlet, RadiobuttonComponent, FormGroupComponent, CheckboxComponent, TypeaheadComponent, ChipComponent, ModalComponent, TooltipDirective, DatatableComponent, DatatableCellDirective, DatatableBodyDirective],
   template: `
     @switch (demo().id) {
+      @case ('datatable') {
+        @if (config().id === 'custom-cells' || config().id === 'replacement-body') {
+          <sq-datatable #table [items]="tableItems()" [columns]="tableColumns()" rowKey="id"
+            [paginatorConfig]="tableConfig()" [bodyMode]="config().id === 'replacement-body' ? 'replace' : 'append'">
+            <ng-template [sqDatatableCell]="table" column="status" let-row><strong>{{ row.status }}</strong></ng-template>
+            <ng-template [sqDatatableCell]="table" column="actions" let-row>
+              <button type="button" (click)="selectedRow.set(row.id)">Select {{ row.name }}</button>
+            </ng-template>
+            @if (config().id === 'replacement-body') {
+              <ng-template sq-datatable-body [sqDatatableBodyOf]="table" let-rows>
+                @for (row of rows; track row.id) {
+                  <tr><td data-heading="Project">{{ row.name }}</td><td data-heading="Status">{{ row.status }}</td>
+                    <td data-heading="Actions"><button type="button" (click)="selectedRow.set(row.id)">Select {{ row.name }}</button></td></tr>
+                }
+              </ng-template>
+            }
+          </sq-datatable>
+          <output>Selected row: {{ selectedRow() }}</output>
+        } @else {
+          <ng-container *ngComponentOutlet="component(); inputs: config().inputs"></ng-container>
+        }
+      }
       @case ('radiobutton') {
         <div class="demo-choice-list">
           <sq-radiobutton name="catalogDelivery" controlLabel="Standard" radioValue="standard" [(value)]="radio" [disabled]="disabled()"></sq-radiobutton>
@@ -82,6 +106,10 @@ const components: Record<string, Type<unknown>> = {
 export class DemoExampleComponent {
   readonly demo = input.required<ComponentDemo>();
   readonly config = input.required<DemoVariant>();
+  readonly tableItems = computed(() => this.config().inputs['items'] as ProjectRow[]);
+  readonly tableColumns = computed(() => this.config().inputs['columns'] as DatatableColumnDef<ProjectRow>[]);
+  readonly tableConfig = computed(() => this.config().inputs['paginatorConfig'] as PaginatorConfig);
+  readonly selectedRow = signal<number | null>(null);
   private readonly document = inject(DOCUMENT);
   private readonly outlet = viewChild(NgComponentOutlet);
   readonly component = computed(() => components[this.demo().id]);

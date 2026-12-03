@@ -1,0 +1,40 @@
+<div class="page-heading"><div><p class="eyebrow">{{text.workspace}}</p><h1>{{text.users}}</h1><p>{{text.usersHelp}}</p></div>
+  @if (features().includes('edit')) { <a class="action-link" [routerLink]="usersPath + '/new'">{{text.addUser}}</a> }
+</div>
+<sq-card>
+  <div class="toolbar">
+    @if (features().includes('search')) { <sq-input [controlLabel]="text.search" [(value)]="query" (valueChange)="resetPage()" /> }
+    @if (features().includes('filter')) { <sq-dropdown [controlLabel]="text.status" [options]="filterOptions" [value]="selectedFilter()" (onSelectItem)="filterUsers($event.value)" /> }
+    @if (features().includes('sort')) { <sq-dropdown [controlLabel]="text.sort" [options]="sortOptions" [value]="selectedSort()" (onSelectItem)="sortUsers($event.value)" /> }
+    <sq-button appearance="secondary" (click)="store.reload()">{{text.reload}}</sq-button>
+    <sq-button appearance="secondary" (click)="store.status.set('error')">{{text.simulateError}}</sq-button>
+  </div>
+  @if (store.notice()) { <p role="status">{{store.notice()}}</p> }
+  @switch (store.status()) {
+    @case ('loading') { <sq-progress-bar [infinite]="true" [label]="text.loading" /><p role="status">{{text.loading}}</p> }
+    @case ('error') { <p role="alert">{{text.loadError}}</p><sq-button (click)="store.reload()">{{text.retry}}</sq-button> }
+    @default {
+      <p role="status" class="result-count">{{filtered().length}} {{text.results}}</p>
+      @if (filtered().length) {
+        <sq-datatable #table [items]="filtered()" [columns]="columns()" rowKey="id"
+          [paginatorConfig]="{ itemsPerPage: pageSize(), currentPage: currentPage() }" [showPaginator]="features().includes('paginate')"
+          (pageChange)="currentPage.set($event.page)" (onSortClicked)="onSorted($event)">
+          <ng-template [sqDatatableCell]="table" column="status" let-user>
+            <span class="status-badge">{{user.active ? text.active : text.inactive}}</span>
+          </ng-template>
+          <ng-template [sqDatatableCell]="table" column="actions" let-user>
+              <div class="row-actions" [attr.data-user-id]="user.id">
+                @if (features().includes('edit')) { <a [routerLink]="usersPath + '/' + user.id" [attr.aria-label]="text.edit + ' ' + user.name">{{text.edit}}</a> }
+                @if (features().includes('delete')) { <sq-button appearance="secondary" tone="critical" (click)="requestDelete(user)" [attr.aria-label]="text.delete + ' ' + user.name">{{text.delete}}</sq-button> }
+              </div>
+          </ng-template>
+        </sq-datatable>
+      } @else { <div class="empty-state"><h2>{{text.empty}}</h2><p>{{text.emptyHelp}}</p></div> }
+    }
+  }
+</sq-card>
+<sq-modal [(show)]="dialog">
+  <h2 sq-modal-title>{{text.deleteConfirm}}</h2>
+  <p sq-modal-body>{{text.deleteHelp}} {{target()?.name}}</p>
+  <div sq-modal-footer class="row-actions"><sq-button appearance="secondary" (click)="dialog.set(false)">{{text.cancel}}</sq-button><sq-button tone="critical" (click)="confirmDelete()">{{text.confirm}}</sq-button></div>
+</sq-modal>
