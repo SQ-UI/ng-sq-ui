@@ -59,6 +59,17 @@ describe('ButtonComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('focuses its native button and respects the native disabled state', () => {
+    const button: HTMLButtonElement = fixture.nativeElement.querySelector('button');
+    component.focus({ preventScroll: true });
+    expect(document.activeElement).toBe(button);
+    button.blur();
+    fixture.componentRef.setInput('disabled', true);
+    fixture.detectChanges();
+    component.focus();
+    expect(document.activeElement).not.toBe(button);
+  });
+
   it('forwards static ARIA attributes to the native button without copying projected attributes', () => {
     const host = TestBed.createComponent(IconButtonHost);
     host.detectChanges();

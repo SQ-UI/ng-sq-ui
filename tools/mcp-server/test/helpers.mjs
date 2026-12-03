@@ -20,6 +20,9 @@ export async function consumerDependencies(directory) {
     const name = module.package.slice('@sq-ui/'.length);
     await cp(path.join(root, 'dist', name), path.join(modules, '@sq-ui', name), { recursive: true });
   }
+  for (const name of ['playwright', 'playwright-core', 'axe-core']) {
+    try { await symlink(path.join(packageDirectory, 'node_modules', name), path.join(modules, name)); } catch (error) { if (error.code !== 'EEXIST') throw error; }
+  }
 }
 
 export async function fixture(name, spec) {

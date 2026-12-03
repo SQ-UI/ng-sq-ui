@@ -4,10 +4,10 @@
 <sq-card>
   <div class="toolbar">
     @if (features().includes('search')) { <sq-input [controlLabel]="text.search" [(value)]="query" (valueChange)="resetPage()" /> }
-    @if (features().includes('filter')) { <div class="filter-control"><label for="user-status">{{text.status}}</label><select id="user-status" [value]="filter()" (change)="filter.set($any($event.target).value); resetPage()"><option value="all">{{text.all}}</option><option value="active">{{text.active}}</option><option value="inactive">{{text.inactive}}</option></select></div> }
-    @if (features().includes('sort')) { <div class="filter-control"><label for="user-sort">{{text.sort}}</label><select id="user-sort" [value]="sort()" (change)="sortUsers($any($event.target).value)"><option value="original">{{text.original}}</option><option value="name-asc">{{text.ascending}}</option><option value="name-desc">{{text.descending}}</option></select></div> }
-    <button type="button" (click)="store.reload()">{{text.reload}}</button>
-    <button type="button" (click)="store.status.set('error')">{{text.simulateError}}</button>
+    @if (features().includes('filter')) { <sq-dropdown [controlLabel]="text.status" [options]="filterOptions" [value]="selectedFilter()" (onSelectItem)="filterUsers($event.value)" /> }
+    @if (features().includes('sort')) { <sq-dropdown [controlLabel]="text.sort" [options]="sortOptions" [value]="selectedSort()" (onSelectItem)="sortUsers($event.value)" /> }
+    <sq-button appearance="secondary" (click)="store.reload()">{{text.reload}}</sq-button>
+    <sq-button appearance="secondary" (click)="store.status.set('error')">{{text.simulateError}}</sq-button>
   </div>
   @if (store.notice()) { <p role="status">{{store.notice()}}</p> }
   @switch (store.status()) {
@@ -25,7 +25,7 @@
           <ng-template [sqDatatableCell]="table" column="actions" let-user>
               <div class="row-actions" [attr.data-user-id]="user.id">
                 @if (features().includes('edit')) { <a [routerLink]="usersPath + '/' + user.id" [attr.aria-label]="text.edit + ' ' + user.name">{{text.edit}}</a> }
-                @if (features().includes('delete')) { <button type="button" (click)="requestDelete(user)" [attr.aria-label]="text.delete + ' ' + user.name">{{text.delete}}</button> }
+                @if (features().includes('delete')) { <sq-button appearance="secondary" tone="critical" (click)="requestDelete(user)" [attr.aria-label]="text.delete + ' ' + user.name">{{text.delete}}</sq-button> }
               </div>
           </ng-template>
         </sq-datatable>

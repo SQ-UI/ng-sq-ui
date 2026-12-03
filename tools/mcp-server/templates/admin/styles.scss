@@ -34,6 +34,7 @@ main { min-width: 0; padding: clamp(16px, 4vw, 40px); }
 .activity-list li { display: flex; justify-content: space-between; gap: 16px; padding-block: 12px; border-bottom: 1px solid var(--sq-color-border); }
 .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 16px; }
 .toolbar sq-input { flex: 1 1 220px; }
+.toolbar sq-dropdown { flex: 0 1 180px; min-width: 150px; }
 .toolbar .sq-form-field { margin: 0; }
 .filter-control { display: grid; gap: 4px; }
 .result-count { margin-bottom: 16px; }

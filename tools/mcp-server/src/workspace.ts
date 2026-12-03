@@ -8,7 +8,7 @@ import type { Changeset, FileChange, ValidationReport } from './types';
 import type { UiSpec } from './schema';
 import type { Theme } from './theme';
 
-export interface Artifact { id: string; directory: string; spec: UiSpec; themeId: string; fileHashes: Record<string, string>; report?: ValidationReport }
+export interface Artifact { id: string; directory: string; spec: UiSpec; themeId: string; fileHashes: Record<string, string>; protectedFiles?: string[]; report?: ValidationReport }
 export class Workspace {
   private constructor(readonly root: string) {}
   static async open(directory: string) { return new Workspace(await realpath(directory)); }
@@ -21,7 +21,7 @@ export class Workspace {
     }
     return current;
   }
-  async hash(relative: string) { try { return digest(await readFile(await this.resolve(relative))); } catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null; throw error; } }
+  async hash(relative: string) { try { return digest(await readFile(await this.resolve(relative))); } catch (error) { if (['ENOENT', 'EISDIR'].includes((error as NodeJS.ErrnoException).code ?? '')) return null; throw error; } }
   private async storage(kind: string, id: string) {
     if (!/^[a-z0-9-]{1,100}$/.test(id) || !['changesets', 'artifacts', 'themes', 'reports'].includes(kind)) throw new UiError('INVALID_ID', 'Invalid stored object ID');
     return this.resolve(`.sq-ui-mcp/${kind}/${id}.json`, true);
@@ -47,18 +47,30 @@ export class Workspace {
     const changes: FileChange[] = [];
     for (const [relative, content] of Object.entries(files).sort(([left], [right]) => left.localeCompare(right))) {
       const baseHash = await this.hash(relative);
+      if (baseHash !== digest(content) && previous?.protectedFiles?.includes(relative) && !editableFiles.includes(relative)) throw new UiError('USER_CHANGES', `Adopted custom file is protected from regeneration: ${relative}`);
       if (baseHash !== null && baseHash !== digest(content) && !editableFiles.includes(relative) && previous?.fileHashes[relative] !== baseHash) throw new UiError('USER_CHANGES', `File has existing changes: ${relative}`);
       changes.push({ path: relative, content, baseHash });
     }
     const changeset: Changeset = { id: `change-${randomUUID()}`, artifactId: artifact.id, directory, files: changes, createdAt: new Date().toISOString(), diagnostics: [] };
     // Bind artifact metadata to the changeset; applying an older plan cannot publish newer metadata.
-    await this.save('changesets', changeset.id, { ...changeset, artifact });
+    const nextArtifact: Artifact = { ...artifact, fileHashes: { ...previous?.fileHashes, ...artifact.fileHashes }, protectedFiles: [...new Set([...(previous?.protectedFiles ?? []), ...(artifact.protectedFiles ?? [])])] };
+    await this.save('changesets', changeset.id, { ...changeset, artifact: nextArtifact });
+    return changeset;
+  }
+  async prepareAdoption(artifact: Artifact): Promise<Changeset> {
+    const previous = await this.load<Artifact>('artifacts', artifact.id);
+    const changeset: Changeset = { id: `change-${randomUUID()}`, artifactId: artifact.id, directory: artifact.directory, files: [], createdAt: new Date().toISOString(), diagnostics: [{ code: 'ADOPT_METADATA', severity: 'info', message: 'Accept current file hashes and dependency metadata without rewriting source files. Custom files remain protected from regeneration.' }] };
+    await this.save('changesets', changeset.id, { ...changeset, artifact, observedHashes: artifact.fileHashes, artifactBaseDigest: digest(JSON.stringify(previous)) });
     return changeset;
   }
   async apply(id: string): Promise<{ artifactId: string; written: string[]; unchanged: string[] }> {
-    const stored = await this.load<Changeset & { artifact: Artifact }>('changesets', id);
+    const stored = await this.load<Changeset & { artifact: Artifact; observedHashes?: Record<string, string>; artifactBaseDigest?: string }>('changesets', id);
     if (stored.id !== id || stored.artifactId !== this.artifactId(stored.directory)) throw new UiError('INVALID_CHANGESET', 'Changeset identity does not match its output directory');
     const written: string[] = [], unchanged: string[] = [];
+    if (stored.observedHashes) {
+      for (const [file, hash] of Object.entries(stored.observedHashes)) if (await this.hash(file) !== hash) throw new UiError('STALE_CHANGESET', `File changed after adoption was planned: ${file}`);
+      if (!stored.appliedAt && stored.artifactBaseDigest !== digest(JSON.stringify(await this.load('artifacts', stored.artifactId)))) throw new UiError('STALE_CHANGESET', 'Artifact metadata changed after adoption was planned');
+    }
     for (const change of stored.files) {
       const current = await this.hash(change.path);
       if (stored.appliedAt) {

@@ -1,6 +1,6 @@
 {
   "name": "@sq-ui/mcp",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Versioned ng-sq-ui documentation, themes and Angular UI generation for MCP agents",
   "type": "module",
   "license": "MIT",
@@ -28,6 +28,7 @@
     "test": "node --test test/*.test.mjs",
     "test:browser": "node test/browser.mjs",
     "test:cross-browser": "node test/cross-browser.mjs",
+    "test:workflow": "node test/workflow-browser.mjs",
     "check:examples": "node test/compile-examples.mjs",
     "start": "node build/cli.js",
     "prepack": "npm run typecheck && npm run build && npm test"

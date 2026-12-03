@@ -28,7 +28,10 @@ $tokens: map.merge(map.merge($_palette, (
   'color-text': map.get($_palette, 'color-black'),
   'color-surface': map.get($_palette, 'color-white'),
   // Semantic action roles can change with a theme without redefining palette white/black.
-  'color-on-brand': map.get($_palette, 'color-white'),
+  'color-on-brand': map.get($_palette, 'color-black'),
+  'color-on-ok': map.get($_palette, 'color-black'),
+  'color-on-warning': map.get($_palette, 'color-black'),
+  'color-on-critical': map.get($_palette, 'color-black'),
   'color-action-hover': map.get($_palette, 'color-black'),
   'color-on-action-hover': map.get($_palette, 'color-white'),
   'color-action-surface': map.get($_palette, 'color-white'),

@@ -8,13 +8,16 @@
           @for (mode of config.themeModes; track mode) { <option [value]="mode">{{text[mode]}}</option> }
         </select>
       </div>
-    <button #menuButton type="button" class="mobile-menu" aria-controls="app-navigation" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{text.menu}}</button>
+    <!-- demo-auth-actions -->
+    <sq-button #menuButton class="mobile-menu" aria-controls="app-navigation" [attr.aria-expanded]="expanded()" (click)="expanded.set(!expanded())">{{text.menu}}</sq-button>
   </header>
   <div class="app-layout">
     <aside id="app-navigation" [class.is-open]="expanded()">
       <nav [attr.aria-label]="text.navigation">
         @for (page of config.pages; track page.id) {
+          @if (!config.demoAuth || !['login', 'register'].includes(page.recipe)) {
           <a [routerLink]="config.basePath + '/' + page.id" routerLinkActive="active" [routerLinkActiveOptions]="{exact: true}" ariaCurrentWhenActive="page" (click)="closeMenu()">{{page.label}}</a>
+          }
         }
       </nav>
       <p class="sidebar-note">ng-sq-ui · {{text.demo}}</p>

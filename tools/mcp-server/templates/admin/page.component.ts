@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { CardComponent, ButtonComponent, InputComponent, CheckboxComponent, ProgressBarComponent } from '@sq-ui/ng-sq-ui';
+import { CardComponent, ButtonComponent, InputComponent, CheckboxComponent } from '@sq-ui/ng-sq-ui';
 import { WorkspaceStore } from './store';
 import { UsersComponent } from './users.component';
 import { labels, uiConfig } from './ui-config';
 
-@Component({ selector: 'app-page', standalone: true, imports: [CardComponent, ButtonComponent, InputComponent, CheckboxComponent, ProgressBarComponent, UsersComponent, RouterLink, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './page.component.html' })
+@Component({ selector: 'app-page', standalone: true, imports: [CardComponent, ButtonComponent, InputComponent, CheckboxComponent, UsersComponent, RouterLink, DatePipe], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './page.component.html' })
 export class PageComponent {
   readonly route = inject(ActivatedRoute);
   readonly store = inject(WorkspaceStore);

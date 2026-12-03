@@ -22,7 +22,7 @@ async function main() {
     console.log(`sq-ui-mcp [serve] [--profile docs|build] [--workspace PATH]\n  init --client cursor|vscode|claude-code|claude-desktop|windsurf|opencode|codex [--directory PATH]\n  generate --spec FILE --workspace PATH [--apply]\n  doctor [--workspace PATH]\n  --library-version VERSION  Require an exact packaged library snapshot\n  --registry FILE            Use a trusted local registry file\n  --ttl MINUTES             Registry reload interval (default 6)\n  --version                 Print server version\n\nBuild and browser jobs use get_job. Set SQ_UI_BROWSER to an installed Chromium executable or install Playwright browsers.`);
     return;
   }
-  if (values.version) { console.log('1.1.0'); return; }
+  if (values.version) { console.log('1.2.0'); return; }
   const command = positionals[0] ?? 'serve';
   if (!['serve', 'init', 'doctor', 'generate'].includes(command)) throw new UiError('UNKNOWN_COMMAND', `Unknown command ${command}`);
   const profile = values.profile ?? (values.workspace ? 'build' : 'docs');
@@ -34,7 +34,7 @@ async function main() {
   const app = await createUiServer({ contentDirectory: path.join(packageDirectory, 'content'), skillsDirectory: path.join(packageDirectory, 'skills'), workspace: values.workspace, profile, registryFile: values.registry, version: values['library-version'], ttlMs });
   if (command === 'doctor') {
     const snapshot = await app.registry.get();
-    console.log(JSON.stringify({ ok: true, serverVersion: '1.1.0', libraryVersion: snapshot.version, profile, tools: app.tools, workspace: app.workspace?.root, registryDigest: snapshot.sourceDigest }, null, 2));
+    console.log(JSON.stringify({ ok: true, serverVersion: '1.2.0', libraryVersion: snapshot.version, profile, tools: app.tools, workspace: app.workspace?.root, registryDigest: snapshot.sourceDigest }, null, 2));
     app.close(); await app.server.close(); return;
   }
   if (command === 'generate') {

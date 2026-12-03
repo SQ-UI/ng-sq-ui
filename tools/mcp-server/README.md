@@ -32,8 +32,9 @@ node tools/mcp-server/build/cli.js init --client cursor --directory . --workspac
 
 Supported client configuration formats are Cursor, VS Code, Claude Code, Claude Desktop, Windsurf, OpenCode and Codex. The directory option chooses where configuration is written; for desktop clients choose the actual configuration directory. Existing conflicting `sq-ui` entries are preserved and reported. Client configuration points directly to Node and the built CLI, keeping package-manager output out of the protocol stream.
 
-The default snapshot is 3.1.0. Use `--library-version 3.0.2` to pin the preserved older API and
-recipes, or `--library-version 3.1.0` for typed datatable cells and replacement templates.
+The default snapshot is 3.2.0. Use `--library-version 3.0.2` or `--library-version 3.1.0` to pin
+preserved APIs and recipes. The latest adds native input hints, button focus, theme tone pairs,
+artifact adoption, existing-project previews and opt-in demo authentication.
 Use `--ttl 6` to select the registry reload interval in minutes. An unknown version produces
 `VERSION_UNAVAILABLE`. The server does not silently switch to a different API version. All
 documentation data is bundled; read-only use requires neither a network connection nor an Angular project.

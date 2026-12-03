@@ -38,6 +38,11 @@ export class ButtonComponent implements AfterViewInit, OnDestroy {
   private readonly renderer = inject(Renderer2);
   private ariaObserver?: MutationObserver;
 
+  /** Focus the native button, preserving its disabled and keyboard behavior. */
+  focus(options?: FocusOptions): void {
+    this.button().nativeElement.focus(options);
+  }
+
   ngAfterViewInit(): void {
     for (const { name } of this.host.attributes) {
       this.forwardAriaAttribute(name);

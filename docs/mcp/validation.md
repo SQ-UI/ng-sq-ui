@@ -1,5 +1,7 @@
 # MCP implementation validation
 
+For the 2026-12-03 changes and current verification, see [the improvements review](improvements-2026-12.md). The record below describes the earlier November snapshot; its WebKit launch limitation was resolved in the December checks.
+
 Validated on 28 November 2026 with Node 24.21, Angular 22, the local ng-sq-ui 3.0.2 source snapshot and MCP TypeScript SDK 2.4.0.
 
 ## Delivered capabilities

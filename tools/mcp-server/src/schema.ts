@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 
 export const slug = z.string().regex(/^[a-z][a-z0-9-]{0,63}$/);
+export const angularTargetName = z.string().regex(/^[a-zA-Z0-9_.-]{1,128}$/);
 export const relativePath = z.string().min(1).max(240).refine(value => !value.includes('\\') && !value.startsWith('/') && value.split('/').every(segment => segment !== '..' && segment !== '.' && !!segment) && !/[:\p{Cc}]/u.test(value), 'Use a relative path without traversal');
 export const themeSchema = z.object({
   name: slug.default('custom'), brand: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#00c474'),
@@ -9,7 +10,7 @@ export const themeSchema = z.object({
   font: z.enum(['system', 'grotesk', 'mono']).default('system'),
   overrides: z.record(z.string(), z.string().max(200).refine(value => !/[;{}@<>\\\p{Cc}]/u.test(value) && !/(?:url|expression)\s*\(/i.test(value), 'Use a CSS value without rules, URLs or scripts')).default({})
 }).strict();
-export const recipeNames = ['dashboard-summary', 'crud-list', 'settings-form', 'login'] as const;
+export const recipeNames = ['dashboard-summary', 'crud-list', 'settings-form', 'login', 'register'] as const;
 export const uiSpecSchema = z.object({
   schemaVersion: z.literal(1).default(1), mode: z.enum(['theme', 'example', 'page', 'application']),
   name: slug.default('sq-ui-example'), title: z.string().min(1).max(100).default('Workspace'),
@@ -20,12 +21,16 @@ export const uiSpecSchema = z.object({
   locale: z.enum(['en-US', 'bg-BG']).default('en-US'), direction: z.enum(['ltr', 'rtl']).default('ltr'),
   pages: z.array(z.object({ id: slug, recipe: z.enum(recipeNames), features: z.array(z.enum(['search', 'filter', 'sort', 'paginate', 'edit', 'delete'])).optional() }).strict()).min(1).max(12).optional(),
   dataProvider: z.literal('mock').default('mock'),
-  output: z.object({ mode: z.enum(['new-project', 'existing-project']).default('new-project'), directory: relativePath, routesFile: relativePath.optional(), stylesFile: relativePath.optional() }).strict()
+  auth: z.enum(['none', 'demo']).default('none'),
+  output: z.object({ mode: z.enum(['new-project', 'existing-project']).default('new-project'), directory: relativePath, routesFile: relativePath.optional(), stylesFile: relativePath.optional(), project: angularTargetName.optional(), buildTarget: angularTargetName.optional(), configuration: angularTargetName.optional() }).strict()
 }).strict().superRefine((spec, ctx) => {
   if (spec.mode === 'example' && !spec.component) ctx.addIssue({ code: 'custom', path: ['component'], message: 'A component is required for an example' });
   if (spec.pages && new Set(spec.pages.map(page => page.id)).size !== spec.pages.length) ctx.addIssue({ code: 'custom', path: ['pages'], message: 'Page IDs must be unique' });
   if (spec.mode === 'page' && spec.blueprint === 'admin-basic') ctx.addIssue({ code: 'custom', path: ['blueprint'], message: 'Choose a page blueprint' });
   if (spec.output.mode === 'existing-project' && (!spec.output.routesFile || !spec.output.stylesFile)) ctx.addIssue({ code: 'custom', path: ['output'], message: 'Existing projects require routesFile and stylesFile relative to the workspace' });
+  if (spec.auth === 'demo' && spec.mode !== 'application') ctx.addIssue({ code: 'custom', path: ['auth'], message: 'Demo authentication requires an application with protected pages.' });
+  if (spec.auth !== 'demo' && spec.pages?.some(page => page.recipe === 'register')) ctx.addIssue({ code: 'custom', path: ['pages'], message: 'The registration recipe requires auth: demo.' });
+  if (spec.auth === 'demo' && spec.pages && !spec.pages.some(page => !['login', 'register'].includes(page.recipe))) ctx.addIssue({ code: 'custom', path: ['pages'], message: 'Demo authentication requires at least one protected page.' });
 });
 export type UiSpec = z.infer<typeof uiSpecSchema>;
 export type ThemeSpec = z.infer<typeof themeSchema>;

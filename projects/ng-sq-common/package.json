@@ -1,6 +1,6 @@
 {
   "name": "@sq-ui/ng-sq-common",
-  "version": "3.0.2",
+  "version": "3.1.0",
   "license": "MIT",
   "private": false,
   "description": "The core module for SQ-UI kit for Angular",

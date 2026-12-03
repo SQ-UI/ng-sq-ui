@@ -208,6 +208,40 @@ describe('Datatable typed rendering', () => {
     expect(original?.textContent).toContain('Updated');
   });
 
+  it.each(['id', (row: Person) => row.id] as const)('keeps focus and row identity after immutable updates with key %s', key => {
+    const { fixture, host, root, table } = setup();
+    host.rowKey.set(key);
+    host.config.set({ itemsPerPage: people.length });
+    fixture.detectChanges();
+    const button = root.querySelector<HTMLButtonElement>('button[data-id="1"]')!;
+    const row = button.closest('tr');
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    host.items.set(people.map(person => ({ ...person, name: person.id === 1 ? 'Updated' : person.name })));
+    // The differ may request the key of a row no longer present in items().
+    expect(table.trackRow(0, people[0])).toBe(1);
+    fixture.detectChanges();
+    expect(root.querySelector('button[data-id="1"]')?.closest('tr')).toBe(row);
+    expect(document.activeElement).toBe(button);
+    host.items.update(items => [...items].reverse().map(person => ({ ...person })));
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(button);
+    host.items.update(items => items.filter(person => person.id !== 2));
+    fixture.detectChanges();
+    expect(root.querySelector('button[data-id="1"]')?.closest('tr')).toBe(row);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('does not restore a control removed by filtering', () => {
+    const { fixture, host, root } = setup();
+    const button = root.querySelector<HTMLButtonElement>('button[data-id="1"]')!;
+    button.focus();
+    host.items.update(items => items.filter(person => person.id !== 1));
+    fixture.detectChanges();
+    expect(button.isConnected).toBe(false);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it.each([-1, Infinity, NaN, 0])('normalizes invalid page sizes (%s) without invalid ranges', value => {
     const { fixture, host, table } = setup();
     host.config.set({ itemsPerPage: value });

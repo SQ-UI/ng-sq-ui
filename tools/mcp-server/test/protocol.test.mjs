@@ -21,7 +21,13 @@ test('a modern SDK client discovers tools, resources, prompts and versioned exam
   const response = await client.callTool({ name: 'get_overview', arguments: {} });
   assert.equal(response.structuredContent.ok, true);
   assert.equal(response.structuredContent.data.counts.skills, 18);
-  assert.deepEqual(response.structuredContent.data.availableVersions, ['3.1.0', '3.0.2']);
+  assert.deepEqual(response.structuredContent.data.availableVersions, ['3.2.0', '3.0.2', '3.1.0']);
+  for (const skill of response.structuredContent.data.skills) {
+    assert.ok(skill.name?.trim(), skill.uri);
+    assert.ok(skill.description?.trim(), skill.uri);
+    const resource = await client.readResource({ uri: skill.uri });
+    assert.ok(resource.contents[0].text.includes(skill.name));
+  }
   const oldOverview = await client.callTool({ name: 'get_overview', arguments: { version: '3.0.2' } });
   assert.equal(oldOverview.structuredContent.data.version, '3.0.2');
   const oldExample = await client.callTool({ name: 'get_component_example', arguments: { id: 'datatable', version: '3.0.2' } });

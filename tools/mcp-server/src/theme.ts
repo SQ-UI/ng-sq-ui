@@ -30,7 +30,7 @@ export function createTheme(input: unknown, snapshot: Snapshot): Theme {
     const brand = readable(spec.brand, surface, 5.5);
     const font = spec.font === 'mono' ? 'ui-monospace, SFMono-Regular, Consolas, monospace' : spec.font === 'grotesk' ? '"Space Grotesk", system-ui, sans-serif' : 'system-ui, -apple-system, "Segoe UI", sans-serif';
     const onBrand = contrast('#ffffff', brand) >= 4.5 ? '#ffffff' : '#111827';
-    return {
+    const values: Record<string, string> = {
       ...Object.fromEntries(snapshot.tokens.map(token => [token.name, token.value])),
       'color-brand': brand, 'color-brand-light': blend(spec.brand, surface, dark ? 0.80 : 0.92),
       'color-text': text, 'color-label': text, 'color-surface': surface, 'color-surface-subtle': subtle,
@@ -56,6 +56,13 @@ export function createTheme(input: unknown, snapshot: Snapshot): Theme {
       'line-height-field-small': spec.density === 'compact' ? '20px' : '24px',
       'font-size-assistive': '12px', 'line-height-assistive': '20px', ...spec.overrides
     };
+    for (const tone of ['ok', 'warning', 'critical']) {
+      const foreground = `color-on-${tone}`;
+      if (allowed.has(foreground) && !(foreground in spec.overrides)) {
+        values[foreground] = contrast('#ffffff', values[`color-${tone}`]) >= contrast('#000000', values[`color-${tone}`]) ? '#ffffff' : '#000000';
+      }
+    }
+    return values;
   };
   const light = make(false), dark = make(true);
   const rules = (values: Record<string, string>) => Object.entries(values).map(([key, value]) => `  --sq-${key}: ${value};`).join('\n');
@@ -63,7 +70,13 @@ export function createTheme(input: unknown, snapshot: Snapshot): Theme {
     (spec.modes.includes('dark') || spec.modes.includes('system') ? `[data-sq-theme="dark"], [data-sq-theme="dark"] .sq {\n${rules(dark)}\n}\n` : '') +
     (spec.modes.includes('system') ? `@media (prefers-color-scheme: dark) { :root:not([data-sq-theme="light"]):not([data-sq-theme="dark"]), :root:not([data-sq-theme="light"]):not([data-sq-theme="dark"]) .sq {\n${rules(dark)}\n} }\n` : '') +
     `:root { color-scheme: light; }\n[data-sq-theme="dark"] { color-scheme: dark; }\n`;
-  const pairs = [['color-text', 'color-surface'], ['color-label', 'color-surface'], ['color-brand', 'color-surface'], ['color-critical', 'color-surface'], ['color-placeholder', 'color-surface'], ['color-on-brand', 'color-brand']];
+  const pairs = [
+    ['color-text', 'color-surface'], ['color-label', 'color-surface'], ['color-brand', 'color-surface'],
+    ['color-critical', 'color-surface'], ['color-placeholder', 'color-surface'], ['color-on-brand', 'color-brand'],
+    ['color-text', 'color-selection'], ['color-text', 'color-surface-subtle'],
+    ['color-on-action-hover', 'color-action-hover'], ['color-brand', 'color-action-surface'],
+    ...['ok', 'warning', 'critical'].filter(tone => allowed.has(`color-on-${tone}`)).map(tone => [`color-on-${tone}`, `color-${tone}`])
+  ];
   const checks = Object.entries({ light, dark }).flatMap(([mode, values]) => pairs.map(([foreground, background]) => {
     const parseable = /^#[0-9a-f]{6}$/i.test(values[foreground]) && /^#[0-9a-f]{6}$/i.test(values[background]);
     const ratio = parseable ? contrast(values[foreground], values[background]) : 0;

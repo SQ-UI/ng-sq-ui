@@ -1,11 +1,11 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
-import { writeFile } from 'node:fs/promises';
+import { writeFile, cp } from 'node:fs/promises';
 import path from 'node:path';
 import { fixture, root } from './helpers.mjs';
-import { Runner, contrast } from '../build/index.js';
+import { Runner, contrast, runCommand } from '../build/index.js';
 
-const { workspace, generated } = await fixture('admin-validation', { mode: 'application', title: 'SQ Workspace', theme: { brand: '#00c474' } });
+const { workspace, generated, absolute } = await fixture('admin-validation', { mode: 'application', title: 'SQ Workspace', theme: { brand: '#00c474' } });
 const runner = new Runner(workspace);
 const controller = new AbortController();
 let browser;
@@ -30,11 +30,14 @@ try {
   await search.fill('no matching person');
   await page.getByRole('heading', { name: 'No users found' }).waitFor();
   await search.fill('');
-  await page.getByLabel('Status', { exact: true }).selectOption('inactive');
+  await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+  await page.getByRole('option', { name: 'Inactive', exact: true }).click();
   await page.waitForFunction(() => [...document.querySelectorAll('tr:has([data-user-id])')].every(row => row.textContent.includes('Inactive')));
-  await page.getByLabel('Status', { exact: true }).selectOption('all');
+  await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+  await page.getByRole('option', { name: 'All statuses', exact: true }).click();
   const first = await page.locator('[data-user-id]').first().getAttribute('data-user-id');
-  await page.getByLabel('Sort by name', { exact: true }).selectOption('name-desc');
+  await page.getByRole('combobox', { name: 'Sort by name', exact: true }).click();
+  await page.getByRole('option', { name: 'Z to A', exact: true }).click();
   await page.waitForFunction(previous => document.querySelector('[data-user-id]')?.getAttribute('data-user-id') !== previous, first);
   assert.equal(await page.locator('th').first().getAttribute('aria-sort'), 'descending');
   // Sorting is keyboard accessible and resets a later page in the generated cell-template table.
@@ -91,5 +94,10 @@ try {
   await writeFile(path.join(root, '.sq-ui-mcp/reports/admin-interactions.json'), JSON.stringify({ status: 'passed', checks: ['search and empty state', 'status filter', 'sorting', 'required validation', 'create and edit shared records', 'cancel deletion with Escape', 'confirm deletion', 'error and retry', 'settings save', 'theme persistence', 'mobile navigation'] }, null, 2));
   if (preview.status !== 'passed') console.error(JSON.stringify(preview.checks.filter(check => check.status !== 'passed'), null, 2));
   assert.equal(preview.status, 'passed', 'Generated pages must pass runtime, overflow and axe checks');
-  console.log(`Admin production build, 24 viewport/theme/page checks and CRUD/form/navigation interactions passed. Screenshots: .sq-ui-mcp/screenshots/${generated.artifactId}`);
+  const states = await runCommand(process.execPath, ['test/test-ui.mjs', '--no-build'], absolute, controller.signal);
+  if (states.status !== 'passed') console.error(states.output);
+  assert.equal(states.status, 'passed', 'The exported project browser harness must pass its state matrix');
+  await cp(path.join(absolute, 'test-results/sq-ui'), path.join(root, '.sq-ui-mcp/screenshots/admin-state-matrix'), { recursive: true });
+  await cp(path.join(absolute, 'test-results/sq-ui/report.json'), path.join(root, '.sq-ui-mcp/reports/admin-state-matrix.json'));
+  console.log(`Admin production build, 24 preview checks, exported browser harness and CRUD/form/navigation interactions passed. Screenshots: .sq-ui-mcp/screenshots/${generated.artifactId}`);
 } finally { await browser?.close(); runner.close(); }

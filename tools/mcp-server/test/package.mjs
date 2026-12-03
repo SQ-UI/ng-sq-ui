@@ -17,7 +17,7 @@ const jsonStart = Math.max(result.stdout.lastIndexOf('\n['), result.stdout.lastI
 const packed = JSON.parse(jsonStart < 0 ? result.stdout : result.stdout.slice(jsonStart + 1));
 const metadata = Array.isArray(packed) ? packed[0] : packed['@sq-ui/mcp'] ?? packed;
 const filenames = metadata.files.map(file => file.path);
-for (const required of ['build/cli.js', 'content/registry.json', 'content/snapshots/3.0.2.json.gz', 'content/templates/versions/3.0.2/admin/users.component.ts', 'content/docs/datatable-3.1-migration.md', 'content/schemas/ui-spec.json', 'skills/sq-ui/SKILL.md', 'skills/sq-ui-admin/SKILL.md', 'mcp.json', 'plugin.json', 'LICENSE']) assert.ok(filenames.includes(required), required);
+for (const required of ['build/cli.js', 'content/registry.json', 'content/snapshots/3.0.2.json.gz', 'content/snapshots/3.1.0.json.gz', 'content/templates/versions/3.1.0/admin/app.component.ts', 'content/templates/auth/auth.component.ts', 'content/templates/testing/test-ui.mjs', 'content/templates/versions/3.0.2/admin/users.component.ts', 'content/docs/datatable-3.1-migration.md', 'content/schemas/ui-spec.json', 'skills/sq-ui/SKILL.md', 'skills/sq-ui-admin/SKILL.md', 'mcp.json', 'plugin.json', 'LICENSE']) assert.ok(filenames.includes(required), required);
 assert.equal(filenames.filter(file => /^skills\/[^/]+\/SKILL.md$/.test(file)).length, 18);
 assert.equal(filenames.some(file => file.includes('node_modules/')), false);
 const consumer = await mkdtemp(path.join(tmpdir(), 'sq-ui-package-'));
@@ -39,6 +39,10 @@ try {
   const legacy = await client.callTool({ name: 'get_component_api', arguments: { id: 'datatable', version: '3.0.2' } });
   assert.equal(legacy.structuredContent.ok, true);
   assert.equal(legacy.structuredContent.data.inputs.some(input => input.name === 'columns'), false);
+  const previous = await client.callTool({ name: 'get_component_api', arguments: { id: 'input', version: '3.1.0' } });
+  assert.equal(previous.structuredContent.data.inputs.some(input => input.name === 'autocomplete'), false);
+  const input = await client.callTool({ name: 'get_component_api', arguments: { id: 'input' } });
+  assert.ok(input.structuredContent.data.inputs.some(input => input.name === 'autocomplete'));
   console.log(`Package verified outside the repository: ${metadata.filename}; ${metadata.files.length} files, ${metadata.size} compressed bytes, 18 skills and a working MCP connection.`);
   console.log(`Local release: ${path.join(output, metadata.filename)}`);
 } finally { await client?.close(); await rm(consumer, { recursive: true, force: true }); }

@@ -1,15 +1,16 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/server';
 import { loadSkills } from '@modelcontextprotocol/server/ext/skills/node';
 import * as z from 'zod/v4';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Registry, page, score } from './registry';
 import { Generator, blueprints, fullExample } from './generator';
-import { Workspace, type Artifact } from './workspace';
+import { Workspace } from './workspace';
+import { Artifacts } from './artifacts';
 import { createTheme, type Theme } from './theme';
-import { idSchema, querySchema, resultSchema, themeSchema, uiSpecSchema } from './schema';
+import { idSchema, querySchema, resultSchema, themeSchema, uiSpecSchema, relativePath, angularTargetName } from './schema';
 import { errorResult, UiError } from './errors';
-import { Runner, runCommand } from './runner';
+import { Runner } from './runner';
 import { referenceLinks } from './references';
 
 export interface ServerOptions { contentDirectory: string; skillsDirectory: string; registryFile?: string; profile?: 'docs' | 'build'; workspace?: string; version?: string; ttlMs?: number }
@@ -21,9 +22,10 @@ export async function createUiServer(options: ServerOptions) {
   const workspace = options.workspace ? await Workspace.open(options.workspace) : undefined;
   if (profile === 'build' && !workspace) throw new UiError('WORKSPACE_REQUIRED', 'The build profile requires --workspace');
   const generator = workspace ? new Generator(registry, workspace, options.contentDirectory) : undefined;
-  const runner = workspace ? new Runner(workspace) : undefined;
+  const runner = workspace ? new Runner(workspace, registry) : undefined;
+  const artifacts = workspace ? new Artifacts(workspace, registry) : undefined;
   const skills = await loadSkills(options.skillsDirectory, { strict: true });
-  const server = new McpServer({ name: 'ng-sq-ui', version: '1.1.0' }, { instructions: 'Call get_overview first. Use versioned public APIs and runnable examples. For building, plan_ui then generate_ui, apply_changeset, validate_ui and preview_ui. Jobs require get_job until complete. Read each relevant skill instead of guessing API names.' });
+  const server = new McpServer({ name: 'ng-sq-ui', version: '1.2.0' }, { instructions: 'Call get_overview first. Use versioned public APIs and runnable examples. For building, plan_ui then generate_ui, apply_changeset, validate_ui and preview_ui. Jobs require get_job until complete. Read each relevant skill instead of guessing API names.' });
   skills.attach(server);
   const names: string[] = [];
   function tool<T extends z.ZodRawShape>(name: string, description: string, schema: z.ZodObject<T>, handler: (args: z.output<z.ZodObject<T>>, signal: AbortSignal) => unknown | Promise<unknown>, readOnly = true) {
@@ -35,13 +37,13 @@ export async function createUiServer(options: ServerOptions) {
     });
   }
   const overview = (data = snapshot) => ({
-    library: '@sq-ui/ng-sq-ui', version: data.version, angularMajor: data.angularMajor, serverVersion: '1.1.0', profile,
+    library: '@sq-ui/ng-sq-ui', version: data.version, angularMajor: data.angularMajor, serverVersion: '1.2.0', profile,
     source: { mode: 'source-snapshot', commit: data.commit, digest: data.sourceDigest }, availableVersions,
     imports: data.modules.map(module => ({ package: module.package, exports: module.exports.map(item => item.name) })),
     counts: { declarations: data.declarations.length, components: data.declarations.filter(entry => entry.kind === 'component').length, examples: data.examples.length, variants: data.examples.reduce((sum, example) => sum + example.variants.length, 0), tokens: data.tokens.length, skills: skills.entries.length },
     rules: ['Import standalone components explicitly.', 'Use signal value models or [formField]; inspect legacy compatibility exports before using them.', 'Load global Sass once and keep .sq on a parent.', 'Use known template directives and context types.', 'Workspace dependencies need built libraries; published availability is not inferred from source manifests.'],
     blueprints, tools: names, limitations: ['Data providers and login are demonstrations.', 'Full application SSR and arbitrary backend integration require an explicit implementation.', 'Browser preview requires installed Playwright browsers.'],
-    skills: skills.entries.map(entry => ({ uri: entry.uri, name: entry.name, description: entry.description }))
+    skills: skills.entries.map(entry => ({ uri: entry.uri, name: entry.frontmatter.name, description: entry.frontmatter.description }))
   });
   tool('get_overview', 'Read first: version, import map, generation rules, tools and skills.', z.object({ version: z.string().optional() }), async args => overview(await registry.get(args.version)));
   const list = async (args: z.infer<typeof querySchema>) => {
@@ -87,13 +89,18 @@ export async function createUiServer(options: ServerOptions) {
     if (args.id) { if (!workspace) throw new UiError('WORKSPACE_REQUIRED', 'Saved themes belong to a registered workspace'); return workspace.load<Theme>('themes', args.id); }
     return createTheme({}, snapshot);
   });
-  if (profile === 'build' && workspace && generator && runner) {
+  if (profile === 'build' && workspace && generator && runner && artifacts) {
     tool('inspect_workspace', 'Read the registered workspace configuration and dependency manifests.', z.object({}), () => workspace.inspect());
     tool('plan_ui', 'Validate a UiSpec and resolve recipes, versions, dependencies and theme checks.', z.object({ spec: uiSpecSchema }), args => generator.plan(args.spec).then(({ snapshot: _snapshot, ...plan }) => plan));
     tool('create_theme', 'Create and save a complete light/dark theme from real library tokens.', z.object({ theme: themeSchema }), async args => workspace.saveTheme(createTheme(args.theme, snapshot)), false);
     tool('update_theme', 'Plan a theme update while preserving application logic and user edits.', z.object({ artifactId: z.string(), theme: themeSchema }), args => generator.updateTheme(args.artifactId, args.theme), false);
     tool('generate_ui', 'Generate complete theme, example, page or admin files as a reviewable changeset.', z.object({ spec: uiSpecSchema, themeId: z.string().optional() }), async args => generator.generate(args.spec, args.themeId ? await workspace.load<Theme>('themes', args.themeId) : undefined), false);
     tool('apply_changeset', 'Apply a generated changeset only when all base file hashes still match.', z.object({ id: z.string() }), args => workspace.apply(args.id), false);
+    tool('inspect_artifact', 'Check file/import, theme and installed dependency drift, including nested umbrella dependencies.', z.object({ artifactId: z.string() }), async args => {
+      const { theme, ...inspection } = await artifacts.inspect(args.artifactId);
+      return { ...inspection, theme: theme ? { id: theme.id, version: theme.version } : null };
+    });
+    tool('adopt_artifact', 'Plan a metadata-only adoption of current files and local import dependencies. Custom files stay protected; apply_changeset accepts the reviewed hashes.', z.object({ artifactId: z.string(), version: z.string().optional(), additionalFiles: z.array(relativePath).max(100).default([]) }), args => artifacts.adopt(args.artifactId, args.version, args.additionalFiles), false);
     const startJob = async (task: (signal: AbortSignal) => Promise<unknown>, wait: boolean, signal: AbortSignal) => {
       const job = runner.jobs.start(task);
       if (!wait) return job;
@@ -102,21 +109,11 @@ export async function createUiServer(options: ServerOptions) {
       try { return await runner.jobs.wait(job.id); } finally { signal.removeEventListener('abort', abort); }
     };
     tool('validate_ui', 'Start production build and type checks; poll get_job. Install dependencies only when install=true.', z.object({ artifactId: z.string(), install: z.boolean().default(false), wait: z.boolean().default(false) }), (args, signal) => startJob(abort => runner.validate(args.artifactId, abort, args.install), args.wait, signal), false);
-    tool('preview_ui', 'Start a browser preview with screenshots, overflow, runtime and axe checks; poll get_job.', z.object({ artifactId: z.string(), widths: z.array(z.number().int().min(320).max(2560)).min(1).max(4).default([390, 1440]), modes: z.array(z.enum(['light', 'dark'])).min(1).max(2).default(['light', 'dark']), engine: z.enum(['chromium', 'firefox', 'webkit']).default('chromium'), routes: z.array(z.string()).max(12).optional(), wait: z.boolean().default(false) }), (args, signal) => startJob(abort => runner.preview(args.artifactId, args, abort), args.wait, signal), false);
+    tool('preview_ui', 'Start a browser preview with screenshots, overflow, runtime and axe checks; poll get_job.', z.object({ artifactId: z.string(), widths: z.array(z.number().int().min(320).max(2560)).min(1).max(4).default([390, 1440]), modes: z.array(z.enum(['light', 'dark', 'system'])).min(1).max(3).default(['light', 'dark']), engine: z.enum(['chromium', 'firefox', 'webkit']).default('chromium'), routes: z.array(z.string()).min(1).max(12).optional(), headings: z.record(z.string(), z.string().min(1)).optional(), setup: relativePath.optional(), routerMode: z.enum(['hash', 'path']).optional(), project: angularTargetName.optional(), buildTarget: angularTargetName.optional(), configuration: angularTargetName.optional(), systemScheme: z.enum(['light', 'dark']).optional(), wait: z.boolean().default(false) }), (args, signal) => startJob(abort => runner.preview(args.artifactId, args, abort), args.wait, signal), false);
     tool('stop_preview', 'Stop a live preview server for an artifact.', z.object({ artifactId: z.string() }), args => runner.stopPreview(args.artifactId), false);
     tool('get_job', 'Read the current job status and its real result or error.', z.object({ id: z.string() }), args => runner.jobs.get(args.id));
     tool('cancel_job', 'Cancel a running build or browser job and terminate its owned processes.', z.object({ id: z.string() }), args => runner.jobs.cancel(args.id), false);
-    tool('export_artifact', 'Export tracked source files as a directory or tar.gz, excluding installed dependencies.', z.object({ artifactId: z.string(), format: z.enum(['directory', 'tar.gz']).default('tar.gz') }), async (args, signal) => {
-      const artifact = await workspace.load<Artifact>('artifacts', args.artifactId);
-      if (args.format === 'directory') return { directory: await workspace.resolve(artifact.directory), files: Object.keys(artifact.fileHashes) };
-      const destination = await workspace.resolve(`.sq-ui-mcp/exports/${artifact.id}.tar.gz`, true);
-      await mkdir(path.dirname(destination), { recursive: true });
-      const files = Object.keys(artifact.fileHashes).filter(file => file.startsWith(artifact.directory + '/')).map(file => file.slice(artifact.directory.length + 1));
-      for (const file of files) await workspace.resolve(`${artifact.directory}/${file}`);
-      const result = await runCommand('tar', ['-czf', destination, '-C', await workspace.resolve(artifact.directory), '--', ...files], workspace.root, signal);
-      if (result.status !== 'passed') throw new UiError('EXPORT_FAILED', 'Could not create archive', result);
-      return { filename: destination, files, sourceMode: artifact.spec.target.sourceMode, note: artifact.spec.target.sourceMode === 'workspace' ? 'Replace workspace file dependencies with published versions or tarballs before moving the project.' : undefined };
-    }, false);
+    tool('export_artifact', 'Export accepted files and their local import closure; drift must be reviewed with adopt_artifact first.', z.object({ artifactId: z.string(), format: z.enum(['directory', 'tar.gz']).default('tar.gz') }), (args, signal) => artifacts.export(args.artifactId, args.format, signal), false);
   }
   const jsonResource = (uri: URL, data: unknown) => ({ contents: [{ uri: uri.href, mimeType: 'application/json', text: JSON.stringify(data) }] });
   server.registerResource('overview', new ResourceTemplate('sq-ui://versions/{version}/overview', { list: async () => ({ resources: availableVersions.map(version => ({ name: 'overview', uri: `sq-ui://versions/${version}/overview` })) }) }), { mimeType: 'application/json' }, async (uri, variables) => jsonResource(uri, overview(await registry.get(String(variables.version)))));

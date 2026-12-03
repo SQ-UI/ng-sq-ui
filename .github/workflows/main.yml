@@ -78,6 +78,7 @@ jobs:
         run: |
           npm run mcp:test:browser
           npm run mcp:test:cross-browser
+          npm run mcp:test:workflow
 
       - name: Verify the MCP npm package in a clean consumer
         run: node tools/mcp-server/test/package.mjs

@@ -10,14 +10,17 @@
   border: 0;
   border-radius: sq.value('radius-control');
   background: var(--sq-button-color, var(--sq-button-tone, #{sq.value('color-brand')}));
-  color: sq.value('color-on-brand');
+  color: var(--sq-button-on-tone, #{sq.value('color-on-brand')});
   text-transform: none;
   vertical-align: middle;
   cursor: pointer;
 
   .inner { display: inline-flex; align-items: center; justify-content: center; }
   @each $tone in ('ok', 'warning', 'critical') {
-    &[data-tone='#{$tone}'] { --sq-button-tone: #{sq.value('color-#{$tone}')}; }
+    &[data-tone='#{$tone}'] {
+      --sq-button-tone: #{sq.value('color-#{$tone}')};
+      --sq-button-on-tone: #{sq.value('color-on-#{$tone}')};
+    }
   }
   &[data-size='s'] { padding-block: var(--sq-button-padding-block, 0px); }
   &[data-size='l'] { padding-block: var(--sq-button-padding-block, 8px); }

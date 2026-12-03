@@ -1,8 +1,8 @@
 import {
   Component, input, output, signal, computed, linkedSignal, contentChildren,
-  ChangeDetectionStrategy, ViewEncapsulation,
+  ChangeDetectionStrategy, ViewEncapsulation, DoCheck, ElementRef, inject, afterEveryRender,
 } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
 import { PaginatorComponent, type PaginatorConfig, type PageChangeEvent, type Size } from '@sq-ui/ng-sq-common';
 import { DatatableHeaderDirective } from '../directives/datatable-header.directive';
 import { DatatableBodyDirective } from '../directives/datatable-body.directive';
@@ -28,7 +28,26 @@ function positiveInteger(value: number | undefined, fallback: number): number {
   encapsulation: ViewEncapsulation.None, changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [NgTemplateOutlet, PaginatorComponent, DatatableRowComponent, DatatableColumnComponent],
 })
-export class DatatableComponent<TItem = unknown> {
+export class DatatableComponent<TItem = unknown> implements DoCheck {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private readonly document = inject(DOCUMENT);
+  private focusedControl: HTMLElement | null = null;
+
+  constructor() {
+    afterEveryRender(() => {
+      const control = this.focusedControl;
+      this.focusedControl = null;
+      // Moving an existing row can blur its control even though its DOM survives.
+      // Restore only that connected control, and only if focus fell back to body.
+      if (control?.isConnected && this.host.contains(control) && this.document.activeElement === this.document.body) control.focus({ preventScroll: true });
+    });
+  }
+
+  ngDoCheck(): void {
+    const active = this.document.activeElement as HTMLElement | null;
+    this.focusedControl = this.rowKey() !== undefined && active && this.host.contains(active) && typeof active.focus === 'function' ? active : null;
+  }
+
   items = input<readonly TItem[]>([]);
   size = input<Size>('medium');
   emptyText = input<string>('');
@@ -114,10 +133,9 @@ export class DatatableComponent<TItem = unknown> {
   readonly paginatedCollection = linkedSignal(() =>
     this.sortedItems().slice(this.firstItemIndex(), this.firstItemIndex() + this.pageSize()));
 
-  private readonly rowIdentities = computed(() => {
+  private readonly validateRowKeys = computed(() => {
     const key = this.rowKey();
     if (key === undefined) return undefined;
-    const identities = new Map<TItem, string | number>();
     const used = new Set<string | number>();
     for (const row of this.items() ?? []) {
       const value = typeof key === 'function' ? key(row) : asRowRecord(row)[key];
@@ -125,14 +143,13 @@ export class DatatableComponent<TItem = unknown> {
         throw new Error(`SQ_DATATABLE_ROW_KEY: row keys must be unique strings or numbers (${String(value)}).`);
       }
       used.add(value);
-      identities.set(row, value);
     }
-    return identities;
+    return true;
   });
 
   private readonly templates = computed(() => {
     // Validate supplied identity even when a replacement body owns row creation.
-    this.rowIdentities();
+    this.validateRowKeys();
     const columns = this.resolvedColumns();
     const cells = new Map<string, DatatableCellDirective<TItem>['templateRef']>();
     for (const directive of this.cellDirectives()) {
@@ -168,7 +185,10 @@ export class DatatableComponent<TItem = unknown> {
   }));
 
   trackRow(index: number, row: TItem): string | number {
-    return this.rowIdentities()?.get(row) ?? index;
+    const key = this.rowKey();
+    // Angular also asks for the key of the previous row during reconciliation.
+    // That object may no longer be present in items() after an immutable update.
+    return key === undefined ? index : typeof key === 'function' ? key(row) : asRowRecord(row)[key] as string | number;
   }
 
   onPageChange(event: PageChangeEvent): void {
